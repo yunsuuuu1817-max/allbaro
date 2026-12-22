@@ -1,0 +1,2906 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>올바로 (ALL바로) - 분리배출 판별 도우미</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              300: '#86efac',
+              400: '#4ade80',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #f4fbf6;
+      color: #1f2937;
+    }
+    @keyframes floatUpFade {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      50% { opacity: 1; transform: translate(-50%, -35px) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -70px) scale(1.05); }
+    }
+    .animate-point-float {
+      animation: floatUpFade 1.2s ease-out forwards;
+    }
+    @keyframes gentleBounce {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-char-float {
+      animation: gentleBounce 3s ease-in-out infinite;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-section {
+      animation: fadeIn 0.25s ease-out;
+    }
+    .char-composite {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .char-composite svg.base-char {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .acc-layer {
+      position: absolute;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 토스트 알림 -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[90%] max-w-sm"></div>
+
+  <!-- 포인트 획득 플로팅 레이어 -->
+  <div id="point-float-layer" class="fixed inset-0 pointer-events-none z-50"></div>
+
+  <!-- ================= 1. 최초 접속 온보딩 화면 ================= -->
+  <div id="onboarding-screen" class="hidden fixed inset-0 z-40 bg-gradient-to-br from-brand-50 via-white to-emerald-100 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-brand-100 p-6 sm:p-8 text-center">
+      <div class="inline-flex items-center gap-2 bg-brand-50 text-brand-700 px-3 py-1 rounded-full text-xs font-bold mb-4">
+        <span>♻️</span> 스마트 분리배출 도우미
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mb-2">
+        올바로에 오신 것을<br/><span class="text-brand-600">환영합니다!</span>
+      </h1>
+      <p class="text-sm text-gray-500 mb-6">
+        함께 올바른 분리배출을 실천할 기본 친구를 선물해 드릴게요.
+      </p>
+
+      <div class="bg-brand-50 rounded-2xl p-5 mb-6 border border-brand-100 flex flex-col items-center">
+        <div id="onboarding-char-preview" class="w-28 h-28 animate-char-float mb-2"></div>
+        <div class="text-base font-bold text-gray-900">페티 (투명 페트병)</div>
+        <p class="text-xs text-gray-600 mt-1">
+          투명하게 비우고, 라벨을 떼고, 찌그러뜨리는 기본 분리배출 캐릭터예요!
+        </p>
+      </div>
+
+      <form id="onboarding-form" class="space-y-4">
+        <div class="text-left">
+          <label for="onboarding-name" class="block text-sm font-bold text-gray-700 mb-1.5">사용자 이름 입력</label>
+          <input
+            type="text"
+            id="onboarding-name"
+            maxlength="12"
+            placeholder="이름 또는 닉네임을 입력하세요 (예: 지킴이)"
+            class="w-full px-4 py-3 rounded-xl border-2 border-brand-200 focus:border-brand-500 focus:outline-none text-base transition"
+            required
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-base shadow-md shadow-brand-200 transition"
+        >
+          시작하기 🚀
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= 2. 상단 헤더 ================= -->
+  <header id="app-header" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-brand-100 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <button type="button" onclick="navigateTo('home')" class="flex items-center gap-2 text-left group shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center text-lg font-extrabold shadow-sm group-hover:bg-brand-700 transition">
+          ♻
+        </div>
+        <div>
+          <div class="text-lg font-extrabold text-gray-900 leading-none tracking-tight">올바로 <span class="text-xs font-bold text-brand-600">ALL바로</span></div>
+          <div class="text-[10px] text-gray-500 hidden sm:block mt-0.5">분리배출 판별 도우미</div>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <button type="button" onclick="navigateTo('shop', 'history')" title="포인트 내역" class="flex items-center gap-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 px-2.5 py-1.5 rounded-full text-xs sm:text-sm font-bold transition">
+          <span>🪙</span>
+          <span id="header-points">0P</span>
+        </button>
+
+        <button type="button" onclick="navigateTo('shop', 'characters')" class="flex items-center gap-1 bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-700 px-2.5 py-1.5 rounded-full text-xs sm:text-sm font-bold transition">
+          <span>🛍️</span>
+          <span class="hidden sm:inline">상점</span>
+        </button>
+
+        <button type="button" onclick="navigateTo('profile')" class="flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 pl-1.5 pr-2.5 py-1 rounded-full text-xs sm:text-sm font-bold transition max-w-[140px]">
+          <span id="header-char-mini" class="w-6 h-6 rounded-full bg-white flex items-center justify-center overflow-hidden border border-gray-200 shrink-0"></span>
+          <span id="header-username" class="truncate">사용자</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= 3. 메인 콘텐츠 ================= -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- [VIEW: 메인 화면] -->
+    <section id="view-home" class="view-section space-y-8">
+      <!-- ① 상단 검색 영역 & 대표 캐릭터 -->
+      <div class="bg-gradient-to-br from-brand-600 to-emerald-500 rounded-3xl p-6 sm:p-10 text-white shadow-lg relative overflow-hidden">
+        <div class="absolute -right-10 -top-10 w-44 h-44 bg-white/10 rounded-full blur-xl"></div>
+        <div class="absolute -left-10 -bottom-10 w-36 h-36 bg-emerald-300/20 rounded-full blur-xl"></div>
+
+        <div class="relative z-10 flex flex-col md:flex-row items-center gap-6">
+          <div class="flex-1 text-center md:text-left w-full">
+            <div class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur px-3 py-1 rounded-full text-xs font-semibold mb-3">
+              <span>🌱</span> <span id="home-greeting-name">사용자</span>님, 오늘도 올바르게 분리배출해요!
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold leading-tight mb-3">
+              이 물건, 어디에 버려야 할까요?
+            </h1>
+            <p class="text-brand-50 text-sm sm:text-base mb-5">
+              물건 이름을 검색하면 재질, 배출 전 준비 과정, 분리배출 방법과 주의사항을 알려드려요.
+            </p>
+
+            <form id="search-form" class="relative flex items-center max-w-xl mx-auto md:mx-0">
+              <input
+                type="text"
+                id="search-input"
+                placeholder="예: 바나나 껍질, 투명 페트병, 종이컵, 건전지..."
+                class="w-full pl-5 pr-24 py-4 rounded-2xl text-gray-900 bg-white shadow-md focus:outline-none focus:ring-4 focus:ring-brand-200 text-sm sm:text-base"
+              />
+              <button
+                type="submit"
+                class="absolute right-2 px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm transition"
+              >
+                검색
+              </button>
+            </form>
+
+            <!-- 자주 찾는 품목 -->
+            <div class="mt-4 flex flex-wrap items-center justify-center md:justify-start gap-2 text-xs">
+              <span class="text-brand-100 font-semibold">자주 찾는 품목:</span>
+              <button type="button" onclick="quickSearch('투명 페트병')" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full transition">투명 페트병</button>
+              <button type="button" onclick="quickSearch('바나나 껍질')" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full transition">바나나 껍질</button>
+              <button type="button" onclick="quickSearch('계란 껍질')" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full transition">계란 껍질</button>
+              <button type="button" onclick="quickSearch('우유팩')" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full transition">우유팩</button>
+              <button type="button" onclick="quickSearch('과자 봉지')" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full transition">과자 봉지</button>
+              <button type="button" onclick="quickSearch('치킨 뼈')" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full transition">치킨 뼈</button>
+            </div>
+          </div>
+
+          <!-- 대표 캐릭터 표시 -->
+          <div onclick="navigateTo('profile')" class="cursor-pointer shrink-0 flex flex-col items-center bg-white/15 hover:bg-white/20 backdrop-blur border border-white/25 rounded-3xl p-4 w-36 sm:w-44 transition">
+            <div id="home-char-preview" class="w-24 h-24 sm:w-28 sm:h-28 animate-char-float"></div>
+            <div id="home-char-name" class="text-xs sm:text-sm font-bold text-white mt-1">페티</div>
+            <div class="text-[11px] text-brand-100">대표 캐릭터 · 프로필</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 주요 기능 독립 카드 3개 (분리배출 퀴즈 / 분리배출 상식 / 캐릭터 상점) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <button type="button" onclick="navigateTo('quiz')" class="bg-white hover:border-brand-400 border-2 border-brand-100 rounded-2xl p-5 text-left shadow-sm hover:shadow-md transition group">
+          <div class="flex items-center justify-between mb-3">
+            <span class="w-11 h-11 rounded-xl bg-brand-100 text-2xl flex items-center justify-center group-hover:scale-110 transition">🎯</span>
+            <span class="text-xs font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-full">10문제 퀴즈</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-gray-900 mb-1">분리배출 퀴즈</h3>
+          <p class="text-xs text-gray-500">헷갈리는 10문제를 풀고 포인트를 모아 캐릭터와 장신구를 구매해 보세요!</p>
+        </button>
+
+        <button type="button" onclick="navigateTo('tips')" class="bg-white hover:border-emerald-400 border-2 border-brand-100 rounded-2xl p-5 text-left shadow-sm hover:shadow-md transition group">
+          <div class="flex items-center justify-between mb-3">
+            <span class="w-11 h-11 rounded-xl bg-emerald-100 text-2xl flex items-center justify-center group-hover:scale-110 transition">💡</span>
+            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">OX & 주의사항</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-gray-900 mb-1">분리배출 상식</h3>
+          <p class="text-xs text-gray-500">재활용 가능/불가 기준, 복합 재질 분리 팁, OX 퀴즈를 확인해요.</p>
+        </button>
+
+        <button type="button" onclick="navigateTo('shop', 'characters')" class="bg-white hover:border-amber-300 border-2 border-brand-100 rounded-2xl p-5 text-left shadow-sm hover:shadow-md transition group">
+          <div class="flex items-center justify-between mb-3">
+            <span class="w-11 h-11 rounded-xl bg-amber-100 text-2xl flex items-center justify-center group-hover:scale-110 transition">🛍️</span>
+            <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">캐릭터 & 장신구</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-gray-900 mb-1">캐릭터 상점</h3>
+          <p class="text-xs text-gray-500">분리배출 캐릭터와 모자·안경·후드티 등 장신구를 상점에서 구매해요.</p>
+        </button>
+      </div>
+
+      <!-- ③ 하단 독립 섹션: 분리배출 카테고리 (18개) -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 border border-brand-100 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-xl font-extrabold text-gray-900">분리배출 카테고리 <span class="text-sm font-bold text-brand-600">(18종)</span></h2>
+          <span class="text-xs text-gray-500">카테고리를 선택하면 해당 품목 목록으로 이동합니다</span>
+        </div>
+        <div id="category-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- [VIEW: 검색 결과 및 카테고리 품목 목록 화면] -->
+    <section id="view-search" class="view-section hidden space-y-5">
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" onclick="navigateTo('home')" class="inline-flex items-center gap-1.5 text-sm font-bold text-gray-600 hover:text-brand-700 bg-white px-3.5 py-2 rounded-xl border border-gray-200 transition shrink-0">
+          ← 메인으로
+        </button>
+        <div class="flex-1 max-w-md">
+          <form onsubmit="handleInlineSearch(event)" class="relative">
+            <input id="inline-search-input" type="text" placeholder="품목 이름이나 초성/단어 검색..." class="w-full pl-4 pr-16 py-2 rounded-xl border border-brand-200 bg-white text-sm focus:outline-none focus:border-brand-500" />
+            <button type="submit" class="absolute right-1.5 top-1 bottom-1 px-3 bg-brand-600 text-white rounded-lg text-xs font-bold">검색</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="search-header-info" class="bg-white rounded-2xl p-4 border border-brand-100 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="search-title" class="text-lg font-extrabold text-gray-900">검색 결과</h2>
+        <div class="flex items-center gap-2">
+          <button type="button" id="clear-cat-filter-btn" onclick="performSearch(document.getElementById('inline-search-input').value)" class="hidden text-xs font-bold text-brand-700 hover:underline">전체 18개 카테고리에서 검색</button>
+          <span id="search-count" class="text-xs font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-full">0건</span>
+        </div>
+      </div>
+
+      <!-- 음식물 쓰레기 세부 분류 필터/가이드 패널 (음식물 쓰레기 카테고리 또는 관련 검색 시 표시) -->
+      <div id="food-subcat-panel" class="hidden bg-yellow-50/80 rounded-3xl p-4 sm:p-5 border border-yellow-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-sm font-extrabold text-yellow-950">🍌 음식물 쓰레기 세부 분류 (11종)</div>
+          <button type="button" id="reset-food-subcat-btn" onclick="selectFoodSubCategory(null)" class="hidden text-xs font-bold text-amber-800 bg-white px-2.5 py-1 rounded-full border border-amber-300 hover:bg-amber-100 transition">전체 세부 분류 보기</button>
+        </div>
+        <div id="food-subcat-pills" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div id="search-results-container" class="space-y-4"></div>
+    </section>
+
+    <!-- [VIEW: 분리배출 상식 & OX 퀴즈 화면] -->
+    <section id="view-tips" class="view-section hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <button type="button" onclick="navigateTo('home')" class="inline-flex items-center gap-1.5 text-sm font-bold text-gray-600 hover:text-brand-700 bg-white px-3.5 py-2 rounded-xl border border-gray-200 transition">
+          ← 메인으로
+        </button>
+        <h2 class="text-xl font-extrabold text-gray-900">💡 분리배출 상식 & 주의사항</h2>
+        <div class="w-20"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-brand-100 shadow-sm">
+          <div class="flex items-center gap-2 text-brand-700 font-extrabold text-base mb-3">
+            <span>✅</span> 재활용이 가능한 경우
+          </div>
+          <ul class="space-y-2 text-sm text-gray-700 list-disc list-inside">
+            <li>내용물을 비우고 헹군 뒤 라벨을 제거한 <strong>투명 페트병</strong></li>
+            <li>세제로 세척해 이물질을 제거한 <strong>플라스틱 용기·캔·유리병</strong></li>
+            <li>송장과 테이프를 떼고 납작하게 접은 <strong>택배 상자·종이류</strong></li>
+            <li>내용물을 털고 깨끗이 모아 배출하는 <strong>비닐·스티로폼</strong></li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-rose-100 shadow-sm">
+          <div class="flex items-center gap-2 text-rose-600 font-extrabold text-base mb-3">
+            <span>❌</span> 재활용이 불가능한 경우 (일반쓰레기)
+          </div>
+          <ul class="space-y-2 text-sm text-gray-700 list-disc list-inside">
+            <li>세척 후에도 기름이나 색소가 지워지지 않는 <strong>오염된 용기·비닐</strong></li>
+            <li>영수증, 코팅된 전단지, 사용한 휴지·물티슈·기저귀</li>
+            <li>깨진 유리컵, 도자기, 내열유리 (지자체 기준 불연성 마대 등 확인)</li>
+            <li>치킨 뼈, 달걀 껍데기, 양파·마늘 껍질, 복숭아 씨 등 딱딱하거나 질긴 폐기물</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-sm text-amber-900 space-y-2">
+        <div class="font-extrabold flex items-center gap-1.5"><span>⚠️</span> 복합 재질 분리 및 지자체 기준 안내</div>
+        <p>여러 재질이 결합된 물건은 가능한 재질별로 분리하되, 분리가 어렵거나 오염된 경우 일반쓰레기로 배출합니다.</p>
+        <p class="text-xs text-amber-800">* 음식물 쓰레기 인정 범위, 아이스팩 수거함, 대형폐기물 수수료 등은 지자체마다 다를 수 있으므로 거주 지역 기준을 확인해 주세요.</p>
+      </div>
+
+      <div class="bg-white rounded-3xl p-6 border border-brand-100 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-extrabold text-gray-900">간단 OX 퀴즈</h3>
+          <span class="text-xs text-brand-600 font-bold bg-brand-50 px-2.5 py-1 rounded-full">상식 체크</span>
+        </div>
+        <div id="ox-quiz-list" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- [VIEW: 분리배출 4지선다 10문제 퀴즈 화면] -->
+    <section id="view-quiz" class="view-section hidden max-w-2xl mx-auto space-y-5">
+      <div class="flex items-center justify-between">
+        <button type="button" onclick="navigateTo('home')" class="inline-flex items-center gap-1.5 text-sm font-bold text-gray-600 hover:text-brand-700 bg-white px-3.5 py-2 rounded-xl border border-gray-200 transition">
+          ← 메인으로
+        </button>
+        <span class="text-sm font-extrabold text-brand-700 bg-brand-100 px-3 py-1 rounded-full">🎯 분리배출 퀴즈 (10문제)</span>
+      </div>
+
+      <div id="quiz-start-panel" class="bg-white rounded-3xl p-6 sm:p-8 border border-brand-100 shadow-sm text-center space-y-5">
+        <div class="text-6xl">♻️</div>
+        <div>
+          <h2 class="text-2xl font-extrabold text-gray-900 mb-2">헷갈리는 분리배출 퀴즈</h2>
+          <p class="text-sm text-gray-600">
+            일상에서 자주 헷갈리는 10가지 품목의 올바른 배출 방법을 맞혀보세요!
+          </p>
+        </div>
+
+        <div class="bg-brand-50 rounded-2xl p-4 text-left text-sm space-y-1.5 border border-brand-100">
+          <div class="font-bold text-brand-800 mb-1">🎁 포인트 지급 안내 (중복 지급 방지)</div>
+          <div class="flex justify-between"><span>• 문제 정답 시</span><span class="font-bold text-brand-700">+10P</span></div>
+          <div class="flex justify-between"><span>• 5문제 연속 정답 시</span><span class="font-bold text-brand-700">추가 +20P</span></div>
+          <div class="flex justify-between"><span>• 10문제 모두 정답 시</span><span class="font-bold text-brand-700">추가 +50P</span></div>
+          <div class="flex justify-between"><span>• 최초 퀴즈 완료 시</span><span class="font-bold text-brand-700">추가 +20P</span></div>
+        </div>
+
+        <button type="button" onclick="startQuiz()" class="w-full py-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-base shadow-md shadow-brand-200 transition">
+          퀴즈 시작하기 🚀
+        </button>
+      </div>
+
+      <div id="quiz-play-panel" class="hidden bg-white rounded-3xl p-6 sm:p-8 border border-brand-100 shadow-sm space-y-5">
+        <div>
+          <div class="flex items-center justify-between text-xs font-bold text-gray-500 mb-1.5">
+            <span id="quiz-progress-text">문제 1 / 10</span>
+            <span id="quiz-streak-badge" class="text-brand-600">연속 정답: 0</span>
+          </div>
+          <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+            <div id="quiz-progress-bar" class="h-full bg-brand-500 transition-all duration-300" style="width: 10%;"></div>
+          </div>
+        </div>
+
+        <div class="text-center space-y-2 py-2">
+          <div class="text-xs font-bold text-brand-700 bg-brand-50 inline-block px-3 py-1 rounded-full">
+            다음 쓰레기는 어디에 분리배출해야 할까요?
+          </div>
+          <div id="quiz-item-emoji" class="text-7xl py-2">🍌</div>
+          <h3 id="quiz-item-name" class="text-2xl font-extrabold text-gray-900">바나나 껍질</h3>
+          <p id="quiz-item-cond" class="text-xs text-gray-500"></p>
+        </div>
+
+        <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+        <div class="pt-2">
+          <button type="button" id="quiz-submit-btn" onclick="submitQuizAnswer()" disabled class="w-full py-3.5 rounded-2xl bg-brand-600 disabled:bg-gray-200 disabled:text-gray-400 text-white font-extrabold text-base transition">
+            정답 확인
+          </button>
+          <button type="button" id="quiz-next-btn" onclick="nextQuizQuestion()" class="hidden w-full py-3.5 rounded-2xl bg-gray-900 hover:bg-gray-800 text-white font-extrabold text-base transition">
+            다음 문제 →
+          </button>
+        </div>
+
+        <div id="quiz-feedback-box" class="hidden rounded-2xl p-4 text-sm space-y-2 border"></div>
+      </div>
+
+      <div id="quiz-result-panel" class="hidden bg-white rounded-3xl p-6 sm:p-8 border border-brand-100 shadow-sm text-center space-y-5">
+        <div id="quiz-result-emoji" class="text-6xl">🎉</div>
+        <div>
+          <h2 class="text-2xl font-extrabold text-gray-900">퀴즈 완료!</h2>
+          <p id="quiz-result-summary" class="text-base text-gray-600 mt-1">총 10문제 중 0문제를 맞혔습니다.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 bg-brand-50 rounded-2xl p-4 border border-brand-100">
+          <div>
+            <div class="text-xs text-gray-500 font-semibold">최종 점수</div>
+            <div id="quiz-result-score" class="text-2xl font-extrabold text-brand-700">0점</div>
+          </div>
+          <div>
+            <div class="text-xs text-gray-500 font-semibold">이번 획득 포인트</div>
+            <div id="quiz-result-earned" class="text-2xl font-extrabold text-amber-600">+0P</div>
+          </div>
+        </div>
+
+        <div id="quiz-bonus-notes" class="text-xs text-gray-500 space-y-1"></div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button type="button" onclick="startQuiz()" class="flex-1 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold transition">
+            다시 도전하기
+          </button>
+          <button type="button" onclick="navigateTo('shop', 'characters')" class="flex-1 py-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold transition">
+            상점 가기 🛍️
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- [VIEW: 캐릭터 상점 / 장신구 상점 / 포인트 내역 화면] -->
+    <section id="view-shop" class="view-section hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onclick="navigateTo('home')" class="inline-flex items-center gap-1.5 text-sm font-bold text-gray-600 hover:text-brand-700 bg-white px-3.5 py-2 rounded-xl border border-gray-200 transition">
+          ← 메인으로
+        </button>
+        <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 px-4 py-1.5 rounded-full">
+          <span class="text-xs font-bold text-amber-800">보유 포인트</span>
+          <span id="shop-points-display" class="text-base font-extrabold text-amber-700">0P</span>
+        </div>
+      </div>
+
+      <!-- 분리된 상점 탭 -->
+      <div class="flex flex-wrap bg-white p-1.5 rounded-2xl border border-brand-100 shadow-sm max-w-lg gap-1">
+        <button type="button" id="tab-characters-btn" onclick="switchShopTab('characters')" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-brand-600 text-white transition">🧸 캐릭터 상점</button>
+        <button type="button" id="tab-accessories-btn" onclick="switchShopTab('accessories')" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-gray-600 hover:text-brand-700 transition">🎀 장신구 상점</button>
+        <button type="button" id="tab-history-btn" onclick="switchShopTab('history')" class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-gray-600 hover:text-brand-700 transition">🪙 포인트 내역</button>
+      </div>
+
+      <!-- 캐릭터 상점 패널 -->
+      <div id="shop-characters-panel">
+        <div id="character-shop-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- 장신구 상점 패널 -->
+      <div id="shop-accessories-panel" class="hidden space-y-4">
+        <div class="bg-brand-50 border border-brand-100 rounded-2xl p-4 text-xs sm:text-sm text-brand-900 flex flex-wrap items-center justify-between gap-2">
+          <span>모자, 머리띠, 후드티, 목걸이, 안경, 가방을 구매한 뒤 <strong>프로필 → 캐릭터 꾸미기</strong>에서 착용해 보세요!</span>
+          <button type="button" onclick="navigateTo('profile')" class="font-extrabold text-brand-700 underline">프로필 꾸미기 →</button>
+        </div>
+        <div id="accessory-shop-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- 포인트 내역 패널 -->
+      <div id="shop-history-panel" class="hidden bg-white rounded-3xl p-5 sm:p-6 border border-brand-100 shadow-sm">
+        <h3 class="text-lg font-extrabold text-gray-900 mb-4">포인트 획득 및 사용 내역</h3>
+        <div id="point-history-list" class="divide-y divide-gray-100"></div>
+      </div>
+    </section>
+
+    <!-- [VIEW: 나의 프로필 & 캐릭터 꾸미기 화면] -->
+    <section id="view-profile" class="view-section hidden max-w-3xl mx-auto space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="navigateTo('home')" class="inline-flex items-center gap-1.5 text-sm font-bold text-gray-600 hover:text-brand-700 bg-white px-3.5 py-2 rounded-xl border border-gray-200 transition">
+          ← 메인으로
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openWardrobeModal()" class="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 rounded-xl transition">
+            🎀 캐릭터 꾸미기
+          </button>
+          <button type="button" onclick="openProfileEditModal()" class="inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3.5 py-2 rounded-xl transition">
+            ✏️ 이름·대표캐릭터 변경
+          </button>
+        </div>
+      </div>
+
+      <!-- 프로필 메인 카드 -->
+      <div class="bg-white rounded-3xl p-6 sm:p-8 border border-brand-100 shadow-sm text-center">
+        <div class="inline-block text-xs font-bold text-brand-700 bg-brand-50 px-3 py-1 rounded-full mb-3">
+          Lv.<span id="profile-level">1</span> 분리배출 지킴이
+        </div>
+
+        <div class="w-40 h-40 sm:w-48 sm:h-48 mx-auto bg-gradient-to-br from-brand-50 to-emerald-50 rounded-full flex items-center justify-center border-4 border-brand-100 shadow-inner mb-4 p-4">
+          <div id="profile-char-preview" class="w-full h-full animate-char-float"></div>
+        </div>
+
+        <h2 id="profile-username" class="text-2xl sm:text-3xl font-extrabold text-gray-900">사용자</h2>
+        <p id="profile-char-title" class="text-sm font-semibold text-brand-600 mt-1">페티 (투명 페트병)</p>
+        <p id="profile-equipped-summary" class="text-xs text-gray-500 mt-1">착용 중인 장신구: 없음</p>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+          <div class="bg-amber-50 rounded-2xl p-3.5 border border-amber-100">
+            <div class="text-xs text-amber-800 font-semibold">보유 포인트</div>
+            <div id="profile-points" class="text-xl font-extrabold text-amber-700 mt-1">0P</div>
+          </div>
+          <div class="bg-brand-50 rounded-2xl p-3.5 border border-brand-100">
+            <div class="text-xs text-brand-800 font-semibold">보유 캐릭터</div>
+            <div id="profile-owned-char-count" class="text-xl font-extrabold text-brand-700 mt-1">1 / 24</div>
+          </div>
+          <div class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-100">
+            <div class="text-xs text-emerald-800 font-semibold">보유 장신구</div>
+            <div id="profile-owned-acc-count" class="text-xl font-extrabold text-emerald-700 mt-1">0 / 6</div>
+          </div>
+          <div class="bg-sky-50 rounded-2xl p-3.5 border border-sky-100">
+            <div class="text-xs text-sky-800 font-semibold">누적 퀴즈 정답</div>
+            <div id="profile-correct-count" class="text-xl font-extrabold text-sky-700 mt-1">0개</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 보유 캐릭터 목록 -->
+      <div class="bg-white rounded-3xl p-6 border border-brand-100 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-extrabold text-gray-900">보유 캐릭터</h3>
+          <button type="button" onclick="navigateTo('shop', 'characters')" class="text-xs font-bold text-brand-600 hover:underline">캐릭터 상점 가기 →</button>
+        </div>
+        <div id="profile-owned-chars-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= 4. 프로필 편집 모달 (이름 & 대표 캐릭터) ================= -->
+  <div id="profile-edit-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-gray-900">이름 및 대표 캐릭터 설정</h3>
+        <button type="button" onclick="closeProfileEditModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="edit-name-input" class="block text-sm font-bold text-gray-700 mb-1.5">사용자 이름</label>
+          <input id="edit-name-input" type="text" maxlength="12" class="w-full px-4 py-2.5 rounded-xl border-2 border-brand-200 focus:border-brand-500 focus:outline-none text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-2">대표 캐릭터 선택 (보유 캐릭터만 가능)</label>
+          <div id="edit-char-selector" class="grid grid-cols-3 gap-2.5 max-h-60 overflow-y-auto p-1"></div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-2">
+        <button type="button" onclick="closeProfileEditModal()" class="flex-1 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm transition">취소</button>
+        <button type="button" onclick="saveProfileChanges()" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm transition">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 5. 캐릭터 꾸미기(장신구 착용 미리보기 & 저장) 모달 ================= -->
+  <div id="wardrobe-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white rounded-3xl shadow-xl p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-gray-900">🎀 캐릭터 꾸미기</h3>
+        <button type="button" onclick="closeWardrobeModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+      </div>
+
+      <!-- 실시간 착용 미리보기 -->
+      <div class="bg-gradient-to-br from-brand-50 to-emerald-50 rounded-3xl p-5 border border-brand-100 flex flex-col items-center">
+        <div id="wardrobe-preview" class="w-36 h-36 animate-char-float"></div>
+        <div id="wardrobe-preview-label" class="text-xs font-bold text-brand-700 mt-2">실시간 착용 미리보기</div>
+      </div>
+
+      <!-- 부위별 장신구 선택 -->
+      <div id="wardrobe-slots" class="space-y-3"></div>
+
+      <div class="flex gap-2.5 pt-2">
+        <button type="button" onclick="closeWardrobeModal()" class="flex-1 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm transition">취소</button>
+        <button type="button" onclick="saveWardrobeChanges()" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm transition">착용 상태 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-white border-t border-brand-100 py-6 text-center text-xs text-gray-500 mt-8">
+    <p class="font-bold text-gray-700">올바로 (ALL바로) - 분리배출 판별 도우미</p>
+    <p class="mt-1">대한민국 일반 분리배출 기준을 바탕으로 구성되었습니다. 지역 및 오염 상태에 따라 기준이 다를 수 있습니다.</p>
+  </footer>
+
+  <script>
+    // ---------- 1. 분리배출·재활용 캐릭터 24종 ----------
+    const CHARACTERS = [
+      {
+        id: 'plastic_bottle', name: '페티', subtitle: '투명 페트병', price: 0,
+        desc: '내용물을 비우고 라벨을 떼는 기본 마스코트',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="44" y="12" width="32" height="12" rx="4" fill="#16a34a"/><rect x="48" y="24" width="24" height="8" rx="2" fill="#bbf7d0"/><path d="M36 44 C36 34 46 32 60 32 C74 32 84 34 84 44 L84 96 C84 104 76 108 60 108 C44 108 36 104 36 96 Z" fill="#dcfce7" stroke="#22c55e" stroke-width="4"/><rect x="38" y="60" width="44" height="22" rx="6" fill="#4ade80"/><circle cx="49" cy="49" r="4" fill="#1f2937"/><circle cx="71" cy="49" r="4" fill="#1f2937"/><path d="M54 55 Q60 60 66 55" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'milk_jug', name: '밀키플라', subtitle: '플라스틱 우유병', price: 150,
+        desc: '손잡이가 달린 통통한 플라스틱 우유병',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="42" y="14" width="26" height="12" rx="4" fill="#38bdf8"/><path d="M32 42 L78 42 L84 56 L84 100 C84 106 78 108 60 108 C42 108 32 106 32 100 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="4"/><path d="M78 48 C96 48 96 76 82 76" fill="none" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/><rect x="36" y="64" width="44" height="24" rx="5" fill="#e0f2fe"/><circle cx="48" cy="55" r="4" fill="#1f2937"/><circle cx="68" cy="55" r="4" fill="#1f2937"/><path d="M53 62 Q58 66 63 62" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'plastic_container', name: '용기팡', subtitle: '플라스틱 용기', price: 200,
+        desc: '양념을 깨끗이 씻어내는 플라스틱 용기',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="20" y="34" width="80" height="14" rx="6" fill="#0ea5e9" stroke="#0369a1" stroke-width="3"/><path d="M24 48 L96 48 L88 94 C86 100 80 104 60 104 C40 104 34 100 32 94 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="4"/><circle cx="46" cy="70" r="4.5" fill="#1f2937"/><circle cx="74" cy="70" r="4.5" fill="#1f2937"/><path d="M53 79 Q60 85 67 79" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'paper_box', name: '박스군', subtitle: '종이 상자', price: 200,
+        desc: '테이프와 송장을 떼고 납작해지는 택배 상자',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><polygon points="22,42 60,24 98,42 60,60" fill="#fde68a" stroke="#b45309" stroke-width="4" stroke-linejoin="round"/><polygon points="22,42 60,60 60,104 22,86" fill="#fbbf24" stroke="#b45309" stroke-width="4" stroke-linejoin="round"/><polygon points="98,42 60,60 60,104 98,86" fill="#f59e0b" stroke="#b45309" stroke-width="4" stroke-linejoin="round"/><circle cx="40" cy="72" r="3.5" fill="#1f2937"/><circle cx="52" cy="78" r="3.5" fill="#1f2937"/><path d="M41 85 Q46 90 51 87" stroke="#1f2937" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'newspaper', name: '뉴스페이', subtitle: '신문지', price: 250,
+        desc: '반듯하게 접혀 차곡차곡 모이는 신문지',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="24" y="22" width="72" height="80" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="4"/><rect x="34" y="34" width="52" height="12" rx="3" fill="#475569"/><rect x="34" y="54" width="22" height="18" rx="3" fill="#cbd5e1"/><circle cx="46" cy="84" r="4" fill="#1f2937"/><circle cx="74" cy="84" r="4" fill="#1f2937"/><path d="M55 91 Q60 95 65 91" stroke="#1f2937" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'milk_pack', name: '우유팩이', subtitle: '우유팩', price: 300,
+        desc: '헹구고 펼쳐 말리는 종이팩 캐릭터',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><polygon points="34,40 60,18 86,40" fill="#bae6fd" stroke="#0284c7" stroke-width="4" stroke-linejoin="round"/><rect x="34" y="40" width="52" height="64" rx="4" fill="#ffffff" stroke="#0284c7" stroke-width="4"/><rect x="36" y="72" width="48" height="30" fill="#38bdf8" opacity="0.35"/><circle cx="48" cy="60" r="4" fill="#1f2937"/><circle cx="72" cy="60" r="4" fill="#1f2937"/><path d="M54 68 Q60 73 66 68" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'paper_cup', name: '컵피', subtitle: '종이컵', price: 250,
+        desc: '헹궈서 쌓아 배출하는 종이컵 친구',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><ellipse cx="60" cy="30" rx="34" ry="8" fill="#fef3c7" stroke="#d97706" stroke-width="4"/><path d="M26 30 L36 98 C36 104 48 106 60 106 C72 106 84 104 84 98 L94 30" fill="#ffffff" stroke="#d97706" stroke-width="4"/><path d="M31 58 L89 58 L86 80 L34 80 Z" fill="#fde68a"/><circle cx="48" cy="69" r="4" fill="#1f2937"/><circle cx="72" cy="69" r="4" fill="#1f2937"/><path d="M55 76 Q60 80 65 76" stroke="#1f2937" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'glass_bottle', name: '유리병이', subtitle: '유리병', price: 300,
+        desc: '뚜껑을 분리해 배출하는 초록 유리병',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="49" y="14" width="22" height="10" rx="3" fill="#b45309"/><path d="M48 24 L48 44 C48 48 34 52 34 66 L34 98 C34 105 42 108 60 108 C78 108 86 105 86 98 L86 66 C86 52 72 48 72 44 L72 24 Z" fill="#34d399" stroke="#047857" stroke-width="4"/><rect x="38" y="68" width="44" height="24" rx="4" fill="#ffffff" opacity="0.9"/><circle cx="50" cy="79" r="3.5" fill="#1f2937"/><circle cx="70" cy="79" r="3.5" fill="#1f2937"/><path d="M56 85 Q60 89 64 85" stroke="#1f2937" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'can', name: '캔돌이', subtitle: '음료수 캔', price: 350,
+        desc: '압착해서 쏙! 알루미늄 캔 캐릭터',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><ellipse cx="60" cy="26" rx="28" ry="8" fill="#e2e8f0" stroke="#64748b" stroke-width="4"/><path d="M32 26 L32 94 C32 100 44 104 60 104 C76 104 88 100 88 94 L88 26" fill="#cbd5e1" stroke="#64748b" stroke-width="4"/><rect x="34" y="48" width="52" height="34" fill="#34d399"/><circle cx="48" cy="63" r="4" fill="#1f2937"/><circle cx="72" cy="63" r="4" fill="#1f2937"/><path d="M54 71 Q60 76 66 71" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'tuna_can', name: '참치캔이', subtitle: '통조림 캔', price: 350,
+        desc: '기름을 비우고 깨끗이 씻은 통조림 캔',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><ellipse cx="60" cy="48" rx="40" ry="14" fill="#f1f5f9" stroke="#475569" stroke-width="4"/><path d="M20 48 L20 82 C20 92 38 98 60 98 C82 98 100 92 100 82 L100 48" fill="#94a3b8" stroke="#475569" stroke-width="4"/><path d="M20 62 C38 72 82 72 100 62 L100 80 C82 90 38 90 20 80 Z" fill="#38bdf8"/><circle cx="47" cy="76" r="3.5" fill="#1f2937"/><circle cx="73" cy="76" r="3.5" fill="#1f2937"/><path d="M55 83 Q60 87 65 83" stroke="#1f2937" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'snack_bag', name: '바삭봉', subtitle: '과자 봉지', price: 300,
+        desc: '가루를 털어 비닐류로 버리는 과자 봉지',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><polygon points="28,20 40,26 52,20 60,26 68,20 80,26 92,20 92,100 80,94 68,100 60,94 52,100 40,94 28,100" fill="#fb923c" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/><rect x="34" y="42" width="52" height="36" rx="10" fill="#fef08a"/><circle cx="48" cy="58" r="4" fill="#1f2937"/><circle cx="72" cy="58" r="4" fill="#1f2937"/><path d="M54 66 Q60 72 66 66" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'vinyl_bag', name: '봉투야', subtitle: '비닐봉지', price: 250,
+        desc: '흩날리지 않게 모아서 버리는 비닐봉지',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><path d="M36 22 C36 42 46 42 46 22 L74 22 C74 42 84 42 84 22 L92 94 C92 102 82 106 60 106 C38 106 28 102 28 94 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="4" stroke-linejoin="round"/><circle cx="48" cy="68" r="4" fill="#1f2937"/><circle cx="72" cy="68" r="4" fill="#1f2937"/><path d="M54 76 Q60 81 66 76" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'styrofoam', name: '포밍이', subtitle: '스티로폼', price: 350,
+        desc: '테이프를 떼고 깨끗이 버리는 스티로폼',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="20" y="34" width="80" height="62" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="5"/><line x1="20" y1="52" x2="100" y2="52" stroke="#cbd5e1" stroke-width="4"/><circle cx="46" cy="72" r="4" fill="#1f2937"/><circle cx="74" cy="72" r="4" fill="#1f2937"/><path d="M54 80 Q60 85 66 80" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'banana_peel', name: '바나나껍', subtitle: '바나나 껍질', price: 300,
+        desc: '음식물 쓰레기로 배출되는 바나나 껍질',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="55" y="16" width="10" height="14" rx="3" fill="#78350f"/><path d="M60 30 C42 40 24 68 20 90 C36 86 50 68 58 50 Z" fill="#facc15" stroke="#ca8a04" stroke-width="4" stroke-linejoin="round"/><path d="M60 30 C78 40 96 68 100 90 C84 86 70 68 62 50 Z" fill="#fde047" stroke="#ca8a04" stroke-width="4" stroke-linejoin="round"/><path d="M46 42 C44 64 52 88 60 98 C68 88 76 64 74 42 Z" fill="#fef08a" stroke="#ca8a04" stroke-width="4" stroke-linejoin="round"/><circle cx="53" cy="62" r="3.5" fill="#1f2937"/><circle cx="67" cy="62" r="3.5" fill="#1f2937"/><path d="M56 70 Q60 74 64 70" stroke="#1f2937" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'apple_core', name: '사과심', subtitle: '사과 심', price: 300,
+        desc: '물기를 빼서 배출하는 사과 심 캐릭터',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="57" y="16" width="6" height="14" rx="2" fill="#78350f"/><path d="M36 28 C44 22 76 22 84 28 C82 38 72 44 66 48 L66 72 C72 76 82 82 84 94 C76 102 44 102 36 94 C38 82 48 76 54 72 L54 48 C48 44 38 38 36 28 Z" fill="#fef3c7" stroke="#dc2626" stroke-width="4" stroke-linejoin="round"/><path d="M36 28 C44 20 76 20 84 28" fill="#ef4444"/><path d="M36 94 C44 102 76 102 84 94" fill="#ef4444"/><circle cx="54" cy="58" r="3.5" fill="#1f2937"/><circle cx="66" cy="58" r="3.5" fill="#1f2937"/><path d="M57 66 Q60 69 63 66" stroke="#1f2937" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'carrot_peel', name: '당근껍질', subtitle: '당근 껍질', price: 300,
+        desc: '흙과 물기를 털어내는 당근 껍질 친구',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><path d="M50 32 C42 18 32 22 40 34 M60 30 C60 12 68 12 66 30 M70 32 C82 18 88 26 78 36" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/><path d="M34 38 C34 30 86 30 86 38 L66 102 C64 108 56 108 54 102 Z" fill="#f97316" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/><circle cx="51" cy="56" r="4" fill="#1f2937"/><circle cx="69" cy="56" r="4" fill="#1f2937"/><path d="M55 65 Q60 70 65 65" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'battery', name: '배터리군', subtitle: '건전지', price: 450,
+        desc: '폐건전지 전용 수거함으로 가는 건전지',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="48" y="16" width="24" height="10" rx="3" fill="#94a3b8" stroke="#475569" stroke-width="3"/><rect x="34" y="26" width="52" height="78" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="4"/><rect x="36" y="48" width="48" height="36" fill="#facc15"/><circle cx="50" cy="64" r="4" fill="#1f2937"/><circle cx="70" cy="64" r="4" fill="#1f2937"/><path d="M55 72 Q60 76 65 72" stroke="#1f2937" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'powerbank', name: '충전이', subtitle: '보조배터리', price: 500,
+        desc: '전용 수거함에 배출하는 보조배터리',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="28" y="24" width="64" height="78" rx="14" fill="#6366f1" stroke="#4338ca" stroke-width="4"/><circle cx="48" cy="56" r="4.5" fill="#ffffff"/><circle cx="72" cy="56" r="4.5" fill="#ffffff"/><path d="M54 66 Q60 72 66 66" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/><polygon points="62,76 52,90 60,90 58,98 68,84 60,84" fill="#fde047"/></svg>`
+      },
+      {
+        id: 'phone', name: '스마트폰이', subtitle: '휴대전화', price: 600,
+        desc: '소형 폐가전으로 분리배출하는 휴대전화',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="34" y="14" width="52" height="92" rx="12" fill="#334155" stroke="#0f172a" stroke-width="4"/><rect x="40" y="24" width="40" height="66" rx="6" fill="#38bdf8"/><circle cx="51" cy="52" r="4" fill="#1f2937"/><circle cx="69" cy="52" r="4" fill="#1f2937"/><path d="M55 61 Q60 66 65 61" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="60" cy="98" r="3.5" fill="#94a3b8"/></svg>`
+      },
+      {
+        id: 'lightbulb', name: '반짝전구', subtitle: '전구', price: 500,
+        desc: '조명 수거함에 안전하게 버리는 전구',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><path d="M60 16 C38 16 26 32 26 52 C26 68 38 78 44 88 L76 88 C82 78 94 68 94 52 C94 32 82 16 60 16 Z" fill="#fef08a" stroke="#eab308" stroke-width="4"/><rect x="46" y="88" width="28" height="16" rx="4" fill="#94a3b8" stroke="#475569" stroke-width="3"/><circle cx="48" cy="52" r="4" fill="#1f2937"/><circle cx="72" cy="52" r="4" fill="#1f2937"/><path d="M54 61 Q60 66 66 61" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'old_clothes', name: '티셔티', subtitle: '헌 옷', price: 450,
+        desc: '깨끗이 모아 의류수거함으로 가는 헌 옷',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><path d="M40 24 L20 40 L32 54 L42 46 L42 98 L78 98 L78 46 L88 54 L100 40 L80 24 C74 34 46 34 40 24 Z" fill="#f472b6" stroke="#be185d" stroke-width="4" stroke-linejoin="round"/><circle cx="51" cy="58" r="4" fill="#1f2937"/><circle cx="69" cy="58" r="4" fill="#1f2937"/><path d="M55 66 Q60 71 65 66" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'recycle_mark', name: '리사이클링', subtitle: '재활용 마크', price: 700,
+        desc: '자원순환을 상징하는 재활용 마크 친구',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><polygon points="60,16 102,94 18,94" fill="#dcfce7" stroke="#16a34a" stroke-width="8" stroke-linejoin="round"/><circle cx="50" cy="68" r="4.5" fill="#14532d"/><circle cx="70" cy="68" r="4.5" fill="#14532d"/><path d="M54 78 Q60 84 66 78" stroke="#14532d" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'earth', name: '지구조각', subtitle: '지구 환경 보호', price: 800,
+        desc: '올바른 분리배출로 푸르게 빛나는 지구',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><circle cx="60" cy="60" r="42" fill="#38bdf8" stroke="#0284c7" stroke-width="4"/><path d="M32 48 C40 36 52 38 56 48 C60 58 46 66 36 60 Z" fill="#4ade80"/><path d="M68 32 C78 30 88 40 86 52 C84 62 72 60 68 50 Z" fill="#4ade80"/><circle cx="47" cy="56" r="4.5" fill="#1f2937"/><circle cx="73" cy="56" r="4.5" fill="#1f2937"/><path d="M53 66 Q60 72 67 66" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      },
+      {
+        id: 'recycle_bin', name: '수거함이', subtitle: '재활용 수거함', price: 1000,
+        desc: '분리배출을 안내하는 재활용 수거함 마스코트',
+        svg: `<svg viewBox="0 0 120 120" class="base-char"><rect x="24" y="22" width="72" height="14" rx="6" fill="#15803d"/><path d="M28 36 L92 36 L86 102 C86 106 80 108 60 108 C40 108 34 106 34 102 Z" fill="#22c55e" stroke="#15803d" stroke-width="4"/><circle cx="47" cy="66" r="4.5" fill="#ffffff"/><circle cx="73" cy="66" r="4.5" fill="#ffffff"/><path d="M53 76 Q60 82 67 76" stroke="#ffffff" stroke-width="3.5" fill="none" stroke-linecap="round"/><text x="60" y="96" text-anchor="middle" fill="#dcfce7" font-size="14" font-weight="bold">♻</text></svg>`
+      }
+    ];
+
+    // ---------- 2. 장신구 데이터 (모자, 머리띠, 후드티, 목걸이, 안경, 가방) ----------
+    const ACCESSORIES = [
+      {
+        id: 'cap_green', name: '에코 캡모자', slot: 'hat', price: 150, icon: '🧢',
+        stylePos: 'top: -6%; left: 50%; transform: translateX(-50%); width: 58%; height: 26%;',
+        svg: `<svg viewBox="0 0 100 45" class="w-full h-full"><path d="M18 32 C18 10 82 10 82 32 Z" fill="#16a34a" stroke="#14532d" stroke-width="3"/><rect x="12" y="29" width="76" height="8" rx="4" fill="#22c55e" stroke="#14532d" stroke-width="3"/></svg>`
+      },
+      {
+        id: 'headband_leaf', name: '새싹 머리띠', slot: 'headband', price: 120, icon: '🌿',
+        stylePos: 'top: -2%; left: 50%; transform: translateX(-50%); width: 54%; height: 24%;',
+        svg: `<svg viewBox="0 0 100 40" class="w-full h-full"><path d="M20 34 Q50 22 80 34" fill="none" stroke="#15803d" stroke-width="4"/><ellipse cx="50" cy="14" rx="12" ry="7" fill="#4ade80" stroke="#15803d" stroke-width="2.5"/></svg>`
+      },
+      {
+        id: 'glasses_round', name: '동그란 안경', slot: 'glasses', price: 180, icon: '👓',
+        stylePos: 'top: 38%; left: 50%; transform: translateX(-50%); width: 52%; height: 20%;',
+        svg: `<svg viewBox="0 0 100 36" class="w-full h-full"><circle cx="28" cy="18" r="12" fill="rgba(255,255,255,0.45)" stroke="#1f2937" stroke-width="3.5"/><circle cx="72" cy="18" r="12" fill="rgba(255,255,255,0.45)" stroke="#1f2937" stroke-width="3.5"/><line x1="40" y1="18" x2="60" y2="18" stroke="#1f2937" stroke-width="3.5"/></svg>`
+      },
+      {
+        id: 'necklace_star', name: '지구 목걸이', slot: 'necklace', price: 200, icon: '📿',
+        stylePos: 'bottom: 22%; left: 50%; transform: translateX(-50%); width: 48%; height: 24%;',
+        svg: `<svg viewBox="0 0 100 45" class="w-full h-full"><path d="M22 6 Q50 26 78 6" fill="none" stroke="#f59e0b" stroke-width="3.5"/><circle cx="50" cy="24" r="9" fill="#38bdf8" stroke="#0284c7" stroke-width="2.5"/></svg>`
+      },
+      {
+        id: 'hoodie_eco', name: '초록 후드티', slot: 'hoodie', price: 280, icon: '🧥',
+        stylePos: 'bottom: 2%; left: 50%; transform: translateX(-50%); width: 72%; height: 34%;',
+        svg: `<svg viewBox="0 0 120 55" class="w-full h-full"><path d="M22 14 L8 28 L18 38 L26 30 L26 52 L94 52 L94 30 L102 38 L112 28 L98 14 C82 22 38 22 22 14 Z" fill="#10b981" stroke="#065f46" stroke-width="3.5" stroke-linejoin="round"/></svg>`
+      },
+      {
+        id: 'bag_tote', name: '에코 토트백', slot: 'bag', price: 220, icon: '👜',
+        stylePos: 'bottom: 8%; right: 4%; width: 32%; height: 32%;',
+        svg: `<svg viewBox="0 0 60 60" class="w-full h-full"><path d="M18 22 C18 8 42 8 42 22" fill="none" stroke="#92400e" stroke-width="3.5"/><rect x="12" y="22" width="36" height="32" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="3"/><text x="30" y="43" text-anchor="middle" fill="#15803d" font-size="12" font-weight="bold">♻</text></svg>`
+      }
+    ];
+
+    const ACCESSORY_SLOTS = [
+      { key: 'hat', label: '모자' },
+      { key: 'headband', label: '머리띠' },
+      { key: 'glasses', label: '안경' },
+      { key: 'necklace', label: '목걸이' },
+      { key: 'hoodie', label: '후드티' },
+      { key: 'bag', label: '가방' }
+    ];
+
+    // ---------- 3. 18대 분리배출 카테고리 ----------
+    const CATEGORIES = [
+      { id: '음식물 쓰레기', name: '음식물 쓰레기', icon: '🍌', color: 'bg-yellow-50 border-yellow-200 text-yellow-800' },
+      { id: '플라스틱', name: '플라스틱', icon: '🧴', color: 'bg-sky-50 border-sky-200 text-sky-800' },
+      { id: '종이 및 종이류', name: '종이 및 종이류', icon: '📦', color: 'bg-amber-50 border-amber-200 text-amber-800' },
+      { id: '종이팩', name: '종이팩', icon: '🥛', color: 'bg-cyan-50 border-cyan-200 text-cyan-800' },
+      { id: '유리', name: '유리', icon: '🍾', color: 'bg-emerald-50 border-emerald-200 text-emerald-800' },
+      { id: '캔 및 고철', name: '캔 및 고철', icon: '🥫', color: 'bg-slate-50 border-slate-200 text-slate-800' },
+      { id: '비닐 및 필름류', name: '비닐 및 필름류', icon: '🛍️', color: 'bg-violet-50 border-violet-200 text-violet-800' },
+      { id: '스티로폼', name: '스티로폼', icon: '🧊', color: 'bg-gray-50 border-gray-200 text-gray-800' },
+      { id: '의류 및 섬유류', name: '의류 및 섬유류', icon: '👕', color: 'bg-pink-50 border-pink-200 text-pink-800' },
+      { id: '건전지 및 배터리', name: '건전지·배터리', icon: '🔋', color: 'bg-lime-50 border-lime-200 text-lime-800' },
+      { id: '전자제품 및 폐가전', name: '전자제품·폐가전', icon: '📱', color: 'bg-indigo-50 border-indigo-200 text-indigo-800' },
+      { id: '조명 및 형광등', name: '조명 및 형광등', icon: '💡', color: 'bg-orange-50 border-orange-200 text-orange-800' },
+      { id: '대형폐기물 및 가구', name: '대형폐기물·가구', icon: '🛋️', color: 'bg-stone-50 border-stone-200 text-stone-800' },
+      { id: '도자기 및 깨지는 생활용품', name: '도자기·깨진 유리', icon: '🥂', color: 'bg-teal-50 border-teal-200 text-teal-800' },
+      { id: '생활용품 및 일반쓰레기', name: '생활용품·일반쓰레기', icon: '🗑️', color: 'bg-rose-50 border-rose-200 text-rose-800' },
+      { id: '의약품 및 생활 유해 폐기물', name: '폐의약품·유해폐기물', icon: '💊', color: 'bg-red-50 border-red-200 text-red-800' },
+      { id: '폐식용유 및 기타 액체류', name: '폐식용유·액체류', icon: '🛢️', color: 'bg-amber-50 border-amber-200 text-amber-900' },
+      { id: '재사용 및 기부 가능 품목', name: '재사용·기부 품목', icon: '🤝', color: 'bg-brand-50 border-brand-200 text-brand-800' }
+    ];
+
+    // ---------- 4. 통합 분리배출 품목 데이터베이스 ----------
+    const FOOD_SUBCATEGORIES = [
+      '밥 및 곡류',
+      '빵 및 면류',
+      '고기 및 육류',
+      '생선 및 해산물',
+      '채소류',
+      '과일류',
+      '국물 및 찌개류',
+      '반찬 및 조리 음식',
+      '유제품 및 계란류',
+      '양념 및 기타 식품',
+      '음식물 쓰레기와 혼동하기 쉬운 품목'
+    ];
+
+    const FOOD_SEARCH_TRIGGER_TERMS = [
+      '음식물쓰레기', '음식물', '음식물쓰레기종류', '음식물종류',
+      '국물', '찌개', '고기', '육류', '생선', '해산물',
+      '채소', '과일', '반찬', '유제품', '계란', '밥', '빵', '면'
+    ];
+
+    function buildConditionGuide(cfg) {
+      return {
+        normal: cfg.normal,
+        polluted: cfg.polluted,
+        severelyPolluted: cfg.severelyPolluted,
+        damaged: cfg.damaged,
+        nonRecyclableAlt: cfg.nonRecyclableAlt
+      };
+    }
+
+    const WASTE_DB = [
+      // ===== ① 밥 및 곡류 =====
+      {
+        id: 'food_rice_cooked',
+        name: '흰밥·잡곡밥·볶음밥',
+        keywords: ['흰밥', '잡곡밥', '볶음밥', '밥', '곡류', '남은밥', '식사'],
+        category: '음식물 쓰레기',
+        subCategory: '밥 및 곡류',
+        type: '음식물 쓰레기',
+        material: '곡류 음식물',
+        emoji: '🍚',
+        prep: '뭉친 밥알을 가볍게 풀고 국물·물기를 뺍니다.',
+        steps: ['물기를 제거합니다.', '음식물 쓰레기 전용 용기나 종량제 봉투에 배출합니다.'],
+        caution: '볶음밥에 기름이나 양념이 많으면 물기·기름기를 줄이고 지자체 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '물기를 뺀 뒤 음식물 쓰레기 전용 용기나 지정 봉투에 배출합니다.',
+          polluted: '국물이나 양념이 묻은 경우 수분을 줄인 뒤 음식물 쓰레기로 배출합니다.',
+          severelyPolluted: '기름·양념이 과도하거나 곰팡이·이물질이 섞여 음식물 처리에 지장이 있는 경우 지자체 기준을 확인합니다.',
+          damaged: '눌어붙거나 뭉개진 밥이라도 음식물 기준에 맞으면 물기를 제거해 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 음식물 쓰레기 배출이 부적합하거나 이물질이 섞인 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_porridge_nurungji',
+        name: '죽·누룽지',
+        keywords: ['죽', '누룽지', '밥', '곡류', '쌀'],
+        category: '음식물 쓰레기',
+        subCategory: '밥 및 곡류',
+        type: '음식물 쓰레기',
+        material: '곡류 음식물',
+        emoji: '🥣',
+        prep: '국물이 많은 죽은 물기를 최대한 줄입니다.',
+        steps: ['수분을 줄인 뒤 음식물 쓰레기 전용 용기나 지정 봉투에 배출합니다.'],
+        caution: '국물 형태로 흐르지 않도록 수분을 최대한 제거하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '수분을 최대한 줄인 뒤 음식물 쓰레기로 배출합니다.',
+          polluted: '간·양념이나 재료 찌꺼기가 남은 경우 물기를 빼고 배출합니다.',
+          severelyPolluted: '심하게 상했거나 이물질이 섞여 분리가 어려운 경우 지자체 기준에 따라 처리합니다.',
+          damaged: '딱딱하게 굳거나 부서진 누룽지·죽 조각도 음식물 기준에 맞으면 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 부적합하거나 이물질 혼입 시 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_tteok_cereal_oatmeal',
+        name: '떡·시리얼·오트밀·곡물',
+        keywords: ['떡', '가래떡', '시리얼', '오트밀', '곡물', '현미', '보리', '콩', '밥', '곡류'],
+        category: '음식물 쓰레기',
+        subCategory: '밥 및 곡류',
+        type: '음식물 쓰레기',
+        material: '곡류 및 곡물 가공품',
+        emoji: '🌾',
+        prep: '딱딱하게 굳은 떡은 잘게 자르거나 불리고, 우유·물기가 있으면 뺍니다.',
+        steps: ['물기를 제거한 뒤 음식물 쓰레기 전용 용기나 지정 봉투에 배출합니다.'],
+        caution: '지자체별 음식물 쓰레기 인정 범위와 이물질 포함 여부를 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '물기를 제거한 뒤 음식물 쓰레기로 배출합니다.',
+          polluted: '고물·소스·우유 등이 묻은 경우 과도한 액체나 이물질을 정리해 배출합니다.',
+          severelyPolluted: '심하게 굳어 파쇄·처리에 지장이 있거나 곰팡이·이물질이 섞인 경우 지자체 기준을 확인합니다.',
+          damaged: '잘리거나 부서진 떡·시리얼·곡물 알갱이도 음식물 기준에 맞으면 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 음식물 쓰레기로 처리하기 어려운 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+
+      // ===== ② 빵 및 면류 =====
+      {
+        id: 'food_bread_cake',
+        name: '식빵·모닝빵·케이크·도넛',
+        keywords: ['식빵', '모닝빵', '케이크', '도넛', '빵', '베이커리', '과자'],
+        category: '음식물 쓰레기',
+        subCategory: '빵 및 면류',
+        type: '음식물 쓰레기',
+        material: '밀가루·곡물 제과제빵류',
+        emoji: '🍞',
+        prep: '비닐 포장지, 유산지, 픽·초 등 비식용 장식을 모두 제거합니다.',
+        steps: ['포장재와 장식을 뗀 뒤 음식물 쓰레기로 배출합니다.'],
+        caution: '크림·설탕·기름이 많거나 곰팡이가 핀 경우 지자체 기준에 따라 일반쓰레기로 분류될 수 있습니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '포장재와 장식을 제거한 뒤 음식물 쓰레기로 배출합니다.',
+          polluted: '크림이나 가루가 묻은 경우 포장재만 떼어내고 기준에 맞게 배출합니다.',
+          severelyPolluted: '곰팡이가 피었거나 기름·당분이 과도해 지자체 기준상 부적합한 경우 일반쓰레기로 처리합니다.',
+          damaged: '부스러지거나 뭉개진 빵·케이크 조각도 비닐·유산지를 떼고 기준에 따라 배출합니다.',
+          nonRecyclableAlt: '포장재가 붙어 있거나 지자체 기준상 음식물 쓰레기에서 제외되는 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_noodles_pasta',
+        name: '라면·국수·파스타·냉면·우동·수제비 (남은 면)',
+        keywords: ['라면', '국수', '파스타', '냉면', '우동', '수제비', '면', '남은면', '스파게티'],
+        category: '음식물 쓰레기',
+        subCategory: '빵 및 면류',
+        type: '음식물 쓰레기',
+        material: '면류 음식물',
+        emoji: '🍜',
+        prep: '국물과 양념을 최대한 털어내고 물기를 뺍니다.',
+        steps: ['국물을 뺀 면 건더기를 음식물 쓰레기로 배출합니다.'],
+        caution: '염분과 양념이 너무 많으면 국물을 짜내고 헹군 뒤 배출할지 지자체 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '국물과 물기를 뺀 면 건더기를 음식물 쓰레기로 배출합니다.',
+          polluted: '국물이나 소스·기름이 묻은 경우 국물을 따라내고 물기를 제거한 뒤 배출합니다.',
+          severelyPolluted: '염분·양념이 과도하거나 불어 뭉친 상태가 심해 처리가 어려운 경우 지자체 기준을 확인합니다.',
+          damaged: '끊어지거나 뭉개진 면발도 물기를 빼면 음식물 쓰레기 기준에 따라 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 음식물 쓰레기 배출이 부적합한 경우 물기를 제거한 뒤 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+
+      // ===== ③ 고기 및 육류 =====
+      {
+        id: 'food_meat_cuts',
+        name: '소고기·돼지고기·닭고기·오리고기·양고기 (살코기)',
+        keywords: ['소고기', '돼지고기', '닭고기', '오리고기', '양고기', '고기', '육류', '살코기', '삼겹살'],
+        category: '음식물 쓰레기',
+        subCategory: '고기 및 육류',
+        type: '음식물 쓰레기',
+        material: '육류 살코기',
+        emoji: '🥩',
+        prep: '뼈, 힘줄, 비닐 포장재 등을 분리하고 기름·물기를 줄입니다.',
+        steps: ['살코기 부분을 음식물 쓰레기로 배출합니다.'],
+        caution: '고기 살코기는 음식물 쓰레기이지만, 뼈는 일반쓰레기로 분리해야 합니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '뼈 등 이물질을 제거한 살코기를 음식물 쓰레기로 배출합니다.',
+          polluted: '양념이나 육즙이 묻은 경우 물기를 줄여 음식물 쓰레기로 배출합니다.',
+          severelyPolluted: '상했거나 부패·악취가 심하거나 뼈·이물질이 섞여 분리가 어려운 경우 지자체 기준을 확인합니다.',
+          damaged: '잘게 잘리거나 으깨진 고기 조각도 음식물 기준에 맞으면 배출합니다.',
+          nonRecyclableAlt: '뼈가 붙어 있거나 지자체 기준상 부적합한 경우 뼈를 분리하고 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_processed_meat_dishes',
+        name: '햄·소시지·베이컨·불고기·제육볶음·갈비 (살코기)',
+        keywords: ['햄', '소시지', '베이컨', '불고기', '제육볶음', '갈비', '고기', '육류', '반찬', '가공육'],
+        category: '음식물 쓰레기',
+        subCategory: '고기 및 육류',
+        type: '음식물 쓰레기',
+        material: '가공육 및 조리 육류',
+        emoji: '🥓',
+        prep: '비닐 껍질이나 갈비뼈 등을 제거하고 여분의 기름·국물을 뺍니다.',
+        steps: ['살코기·조리 부위를 음식물 쓰레기로 배출합니다.'],
+        caution: '갈비뼈 등 뼈와 비닐 껍질은 반드시 떼어내고, 염분·기름기가 심한 경우 지자체 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '포장 비닐과 뼈를 제거하고 여분의 기름·국물을 줄여 배출합니다.',
+          polluted: '양념이나 기름이 묻은 경우 국물·기름기를 뺀 뒤 기준에 맞게 배출합니다.',
+          severelyPolluted: '기름·염분이 지나치게 많거나 상해 변질된 경우 지자체 기준을 확인합니다.',
+          damaged: '잘리거나 부서진 조각도 뼈·비닐이 없다면 기준에 맞춰 배출합니다.',
+          nonRecyclableAlt: '갈비뼈·비닐 껍질 등 비음식물 부위나 지자체 부적합 품목은 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+
+      // ===== ④ 생선 및 해산물 =====
+      {
+        id: 'food_fish_flesh',
+        name: '고등어·갈치·연어·참치 등 생선 살',
+        keywords: ['고등어', '갈치', '연어', '참치', '생선', '생선살', '해산물', '회', '구이'],
+        category: '음식물 쓰레기',
+        subCategory: '생선 및 해산물',
+        type: '음식물 쓰레기',
+        material: '어류 살코기',
+        emoji: '🐟',
+        prep: '뼈, 가시, 지느러미, 내장을 분리하고 물기를 뺍니다.',
+        steps: ['생선 살 부분을 음식물 쓰레기로 배출합니다.'],
+        caution: '생선 살은 음식물 쓰레기이지만, 단단한 뼈와 가시는 일반쓰레기로 구분해 배출합니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '뼈와 가시를 발라낸 생선 살을 물기 제거 후 음식물 쓰레기로 배출합니다.',
+          polluted: '양념이나 기름이 묻은 경우 물기·기름기를 줄인 뒤 배출합니다.',
+          severelyPolluted: '부패·비린내·악취가 심하거나 뼈·내장이 섞여 분리가 어려운 경우 지자체 기준에 따라 밀봉 배출합니다.',
+          damaged: '부서지거나 으깨진 생선 살 조각도 뼈·가시가 없다면 물기를 빼서 배출합니다.',
+          nonRecyclableAlt: '생선 뼈·가시나 지자체 기준상 부적합 품목은 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_seafood_flesh',
+        name: '오징어·문어·낙지·새우·게·조개살',
+        keywords: ['오징어', '문어', '낙지', '새우', '게', '조개', '조개살', '해산물', '생선'],
+        category: '음식물 쓰레기',
+        subCategory: '생선 및 해산물',
+        type: '음식물 쓰레기',
+        material: '연체·갑각·패류 살',
+        emoji: '🐙',
+        prep: '조개껍데기, 딱딱한 게 껍데기·등딱지, 새우 껍질·머리 등을 구분합니다.',
+        steps: ['살코기·연체 부위의 물기를 빼서 음식물 쓰레기로 배출합니다.'],
+        caution: '조개껍데기·게 껍데기 등 딱딱한 껍데기는 음식물 쓰레기가 아니므로 분리해 일반쓰레기로 버리세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '딱딱한 껍데기를 분리한 살 부위의 물기를 빼서 음식물 쓰레기로 배출합니다.',
+          polluted: '양념·국물·해수 흔적이 있는 경우 물기를 짜낸 뒤 배출합니다.',
+          severelyPolluted: '상했거나 악취가 심하거나 딱딱한 껍데기·이물질이 섞인 경우 지자체 기준을 확인합니다.',
+          damaged: '잘리거나 조각난 해산물 살도 물기를 제거해 배출합니다.',
+          nonRecyclableAlt: '조개껍데기·게 껍데기 등 딱딱한 껍데기는 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_fish_offal_byproducts',
+        name: '생선 내장·해산물 부산물',
+        keywords: ['생선내장', '내장', '해산물부산물', '생선', '해산물', '부산물'],
+        category: '음식물 쓰레기',
+        subCategory: '생선 및 해산물',
+        type: '음식물 쓰레기',
+        material: '어패류 부산물',
+        emoji: '🦐',
+        prep: '수분을 줄이고 냄새가 새지 않도록 밀봉해 배출합니다.',
+        steps: ['지자체 음식물 쓰레기 기준에 맞춰 전용 용기나 봉투에 배출합니다.'],
+        caution: '지자체마다 내장·부산물의 음식물 쓰레기 인정 여부가 다를 수 있으므로 거주 지역 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '물기를 줄인 뒤 지자체 기준에 따라 음식물 쓰레기로 배출합니다.',
+          polluted: '혈액이나 국물이 묻은 경우 수분을 최대한 제거해 배출합니다.',
+          severelyPolluted: '부패가 심하거나 악취가 강한 경우 봉투를 잘 묶어 지자체 기준에 따라 배출합니다.',
+          damaged: '터지거나 으깨진 상태라도 국물이 흐르지 않게 담아 기준에 맞춰 배출합니다.',
+          nonRecyclableAlt: '지자체에서 내장·부산물을 일반쓰레기로 분류하는 경우 물기를 빼고 종량제 봉투에 배출합니다.'
+        })
+      },
+
+      // ===== ⑤ 채소류 =====
+      {
+        id: 'food_veggie_roots',
+        name: '양파·당근·감자·고구마 (채소류)',
+        keywords: ['양파', '당근', '감자', '고구마', '채소', '근채류', '야채'],
+        category: '음식물 쓰레기',
+        subCategory: '채소류',
+        type: '음식물 쓰레기',
+        material: '채소류',
+        emoji: '🥕',
+        prep: '흙을 털어내고 물기를 제거합니다. 양파·마늘의 마른 겉껍질은 구분합니다.',
+        steps: ['채소류 음식물 쓰레기 기준에 맞게 배출합니다.'],
+        caution: '마른 양파·마늘 껍질과 대파 뿌리 등 질긴 부산물은 일반쓰레기입니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '흙과 물기를 제거한 뒤 채소류 음식물 쓰레기로 배출합니다.',
+          polluted: '흙이나 조리 중 묻은 물기가 있는 경우 털어내고 물기를 뺍니다.',
+          severelyPolluted: '흙이 두껍게 굳었거나 썩어 악취·이물질이 심한 경우 지자체 기준을 확인합니다.',
+          damaged: '잘리거나 조각난 채소도 음식물 기준에 맞으면 물기를 빼서 배출합니다.',
+          nonRecyclableAlt: '마른 겉껍질·질긴 뿌리 등 지자체 기준상 일반쓰레기 품목은 종량제 봉투로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_veggie_leafy_stem',
+        name: '상추·배추·양배추·오이·호박·가지·브로콜리·버섯·파',
+        keywords: ['상추', '배추', '양배추', '오이', '호박', '가지', '브로콜리', '버섯', '파', '대파', '채소', '야채'],
+        category: '음식물 쓰레기',
+        subCategory: '채소류',
+        type: '음식물 쓰레기',
+        material: '채소류',
+        emoji: '🥬',
+        prep: '물기를 빼고 손질 과정에서 나온 잎·줄기 부산물을 정리합니다.',
+        steps: ['물기를 제거해 음식물 쓰레기로 배출합니다.'],
+        caution: '대파 뿌리나 질긴 줄기·껍질은 지자체 기준에 따라 일반쓰레기로 배출해야 할 수 있습니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '물기를 뺀 뒤 음식물 쓰레기로 배출합니다.',
+          polluted: '흙이나 양념·물기가 묻은 경우 털거나 물기를 짜낸 뒤 배출합니다.',
+          severelyPolluted: '심하게 시들어 썩었거나 흙·이물질이 많이 섞인 경우 지자체 기준을 확인합니다.',
+          damaged: '찢어지거나 잘게 손질된 잎·조각도 물기를 빼서 음식물 쓰레기로 배출합니다.',
+          nonRecyclableAlt: '질긴 뿌리·줄기 등 지자체 기준상 음식물 쓰레기에서 제외되는 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+
+      // ===== ⑥ 과일류 =====
+      {
+        id: 'food_fruit_general',
+        name: '사과·배·바나나·포도·딸기·복숭아·키위 (과육·껍질)',
+        keywords: ['사과', '배', '바나나', '포도', '딸기', '복숭아', '키위', '과일', '과육', '껍질'],
+        category: '음식물 쓰레기',
+        subCategory: '과일류',
+        type: '음식물 쓰레기',
+        material: '과일류',
+        emoji: '🍓',
+        prep: '꼭지나 단단한 씨앗은 분리하고 물기를 제거합니다.',
+        steps: ['과육·무른 껍질은 물기를 빼서 음식물 쓰레기로 배출합니다.'],
+        caution: '복숭아씨·아보카도씨 등 단단한 씨앗과 파인애플의 딱딱한 껍질·심은 일반쓰레기로 배출합니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '단단한 씨앗을 제거하고 물기를 뺀 뒤 음식물 쓰레기로 배출합니다.',
+          polluted: '과즙이나 물기가 묻은 경우 물기를 제거한 뒤 배출합니다.',
+          severelyPolluted: '곰팡이가 심하거나 부패·이물질이 섞인 경우 지자체 기준을 확인합니다.',
+          damaged: '으깨지거나 무른 과일·껍질도 물기를 빼서 음식물 쓰레기로 배출합니다.',
+          nonRecyclableAlt: '단단한 씨앗이나 딱딱한 껍질·심은 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_fruit_citrus_melon',
+        name: '귤·오렌지·수박·참외 (과육·껍질)',
+        keywords: ['귤', '오렌지', '수박', '참외', '과일', '수박껍질', '참외껍질', '귤껍질'],
+        category: '음식물 쓰레기',
+        subCategory: '과일류',
+        type: '음식물 쓰레기',
+        material: '과일류',
+        emoji: '🍉',
+        prep: '큰 껍질은 작게 자르고 물기를 최대한 뺍니다.',
+        steps: ['지자체 기준에 따라 물기를 제거한 뒤 음식물 쓰레기로 배출합니다.'],
+        caution: '수박 껍질이나 바짝 마른 귤 껍질 등은 지자체별로 배출 기준이 다를 수 있으니 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '크기를 줄이고 물기를 제거한 뒤 지자체 기준에 따라 음식물 쓰레기로 배출합니다.',
+          polluted: '과즙이나 당분이 묻어 끈적한 경우 물기를 짜낸 뒤 배출합니다.',
+          severelyPolluted: '부패하거나 다른 쓰레기와 뒤섞여 처리가 어려운 경우 지자체 기준을 확인합니다.',
+          damaged: '잘리거나 부서진 껍질·과육 조각도 수분을 줄여 기준에 맞게 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 음식물 쓰레기 제외 품목이거나 바짝 마른 껍질 등은 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+
+      // ===== ⑦ 국물 및 찌개류 =====
+      {
+        id: 'food_soup_stew_broth',
+        name: '국·찌개·전골·탕 (국물 및 건더기)',
+        keywords: ['국물', '찌개', '국', '전골', '탕', '된장찌개', '김치찌개', '부대찌개', '미역국', '소고기뭇국', '콩나물국', '라면국물', '우동국물', '건더기'],
+        category: '음식물 쓰레기',
+        subCategory: '국물 및 찌개류',
+        type: '음식물 쓰레기',
+        material: '국물·건더기 음식물',
+        emoji: '🍲',
+        prep: '국물은 가능한 한 줄이고 건더기와 분리해 물기를 짭니다.',
+        steps: ['국물과 건더기를 구분하고, 국물은 물기를 최대한 줄이거나 지자체 액체류·음식물 기준에 따라 처리합니다.', '음식물 기준에 맞는 건더기는 물기를 빼서 음식물 쓰레기로 배출합니다.'],
+        caution: '국물(액체)을 그대로 많이 버리면 수거·처리 과정에서 문제가 될 수 있으며, 염분·기름이 과도하면 지자체 기준을 확인해야 합니다. 뼈·조개껍데기 등 건더기는 분리하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '국물은 최대한 줄이고 물기를 뺀 건더기를 중심으로 지자체 기준에 따라 배출합니다.',
+          polluted: '기름이나 양념이 떠 있는 국물·건더기는 기름기와 국물을 줄인 뒤 처리합니다.',
+          severelyPolluted: '염분·기름이 매우 많거나 부패·이물질 혼입으로 처리가 어려운 경우 지자체 기준을 확인합니다.',
+          damaged: '뭉개진 건더기라도 물기를 짜내면 음식물 기준에 맞게 처리할 수 있습니다.',
+          nonRecyclableAlt: '국물 처리 기준이 별도로 정해져 있거나 뼈·이물질이 섞인 경우 지자체 안내에 따라 일반쓰레기 또는 별도 기준으로 배출합니다.'
+        })
+      },
+
+      // ===== ⑧ 반찬 및 조리 음식 =====
+      {
+        id: 'food_side_dishes_fermented',
+        name: '김치·깍두기·장아찌·나물·볶음 반찬',
+        keywords: ['반찬', '김치', '깍두기', '장아찌', '나물', '볶음', '조리음식', '남은음식'],
+        category: '음식물 쓰레기',
+        subCategory: '반찬 및 조리 음식',
+        type: '음식물 쓰레기',
+        material: '조리 반찬류',
+        emoji: '🥗',
+        prep: '국물·양념을 털어내고 물기를 짭니다. 염분이 강하면 지자체 기준을 확인합니다.',
+        steps: ['국물과 물기를 제거한 뒤 음식물 쓰레기로 배출합니다.'],
+        caution: '소금이나 양념·장아찌 국물이 과도한 반찬은 염분 제거가 필요한지 지자체 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '국물과 물기를 뺀 뒤 음식물 쓰레기로 배출합니다.',
+          polluted: '양념·간장·고춧가루 등이 묻은 경우 국물을 줄이고 물기를 제거한 뒤 배출합니다.',
+          severelyPolluted: '염분이 매우 높거나 곰팡이·이물질이 섞여 음식물 처리에 지장이 있는 경우 지자체 기준을 확인합니다.',
+          damaged: '으깨지거나 잘린 반찬 조각도 물기를 제거해 기준에 맞게 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 음식물 쓰레기로 부적합한 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_fried_egg_gimbap_salad',
+        name: '전·부침개·튀김·계란말이·계란찜·만두·김밥·샐러드',
+        keywords: ['반찬', '전', '부침개', '튀김', '계란말이', '계란찜', '만두', '김밥', '샐러드', '계란', '조리음식'],
+        category: '음식물 쓰레기',
+        subCategory: '반찬 및 조리 음식',
+        type: '음식물 쓰레기',
+        material: '조리 음식물',
+        emoji: '🥟',
+        prep: '기름기와 물기를 줄이고 이쑤시개·꼬치·포장재 등이 없는지 확인합니다.',
+        steps: ['기름·물기를 제거한 뒤 음식물 쓰레기로 배출합니다.'],
+        caution: '튀김옷·기름이 지나치게 많거나 드레싱·이물질이 섞인 경우 지자체 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '기름기와 물기를 줄이고 이물질을 제거한 뒤 음식물 쓰레기로 배출합니다.',
+          polluted: '소스·드레싱·기름이 묻은 경우 여분의 기름과 물기를 제거한 뒤 배출합니다.',
+          severelyPolluted: '기름이 과도하게 스며들었거나 상해 변질된 경우 지자체 기준을 확인합니다.',
+          damaged: '부서지거나 으깨진 전·튀김·김밥 조각도 이물질이 없으면 기준에 맞춰 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 음식물 쓰레기 배출이 부적합하거나 이물질이 포함된 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+
+      // ===== ⑨ 유제품 및 계란류 =====
+      {
+        id: 'food_dairy_products',
+        name: '우유·요구르트·치즈·버터 (식품)',
+        keywords: ['우유', '요구르트', '치즈', '버터', '유제품', '낙농'],
+        category: '음식물 쓰레기',
+        subCategory: '유제품 및 계란류',
+        type: '음식물 쓰레기',
+        material: '유제품',
+        emoji: '🧀',
+        prep: '용기(종이팩·플라스틱·유리)에서 내용물을 분리하고 액상류는 지자체 기준을 확인합니다.',
+        steps: ['유제품 내용물은 지자체 기준에 따라 처리하고, 빈 용기는 재질별로 세척해 분리배출합니다.'],
+        caution: '용기와 내용물을 반드시 분리하고, 상했거나 양이 많은 경우 지자체 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '용기와 분리한 뒤 지자체 기준에 따라 유제품을 처리합니다.',
+          polluted: '용기 안쪽이나 주변에 우유·요구르트 흔적이 남은 경우 헹궈서 용기만 재활용합니다.',
+          severelyPolluted: '변질·부패·악취가 심하거나 이물질이 섞인 경우 지자체 기준에 따라 안전하게 배출합니다.',
+          damaged: '으깨지거나 뭉개진 치즈·버터 조각도 기준에 맞춰 처리합니다.',
+          nonRecyclableAlt: '지자체 기준상 음식물 쓰레기로 배출하기 어려운 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_egg_content_vs_shell',
+        name: '계란·삶은 계란·계란 흰자/노른자 (달걀 껍데기 구분)',
+        keywords: ['계란', '삶은계란', '계란흰자', '계란노른자', '달걀', '유제품', '계란류', '달걀껍데기'],
+        category: '음식물 쓰레기',
+        subCategory: '유제품 및 계란류',
+        type: '음식물 쓰레기',
+        material: '계란 내용물 (껍데기는 일반쓰레기)',
+        emoji: '🍳',
+        prep: '달걀 껍데기는 반드시 분리해 일반쓰레기로 버리고, 계란 내용물의 물기를 뺍니다.',
+        steps: ['계란 흰자·노른자 등 내용물은 음식물 쓰레기로 배출합니다.', '달걀 껍데기는 일반쓰레기(종량제 봉투)로 배출합니다.'],
+        caution: '달걀 껍데기는 음식물 쓰레기가 아니라 일반쓰레기입니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '껍데기를 제거한 계란 내용물은 음식물 쓰레기로, 껍데기는 일반쓰레기로 배출합니다.',
+          polluted: '양념이나 국물이 묻은 경우 물기를 줄여 내용물은 기준에 맞게 배출합니다.',
+          severelyPolluted: '상했거나 부패·악취가 심한 경우 봉투에 잘 담아 지자체 기준에 따라 배출합니다.',
+          damaged: '부서지거나 으깨진 삶은 계란도 껍데기 없이 물기를 빼면 기준에 맞춰 배출합니다.',
+          nonRecyclableAlt: '달걀 껍데기는 반드시 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+
+      // ===== ⑩ 양념 및 기타 식품 =====
+      {
+        id: 'food_sauces_condiments',
+        name: '고추장·된장·쌈장·소스·드레싱·잼·꿀',
+        keywords: ['고추장', '된장', '쌈장', '소스', '드레싱', '잼', '꿀', '양념', '기타식품'],
+        category: '음식물 쓰레기',
+        subCategory: '양념 및 기타 식품',
+        type: '음식물 쓰레기',
+        material: '장류·소스류',
+        emoji: '🫙',
+        prep: '염분·당분이 진한 양념류는 물에 헹구거나 소량씩 지자체 기준에 따라 처리합니다.',
+        steps: ['지자체 음식물 쓰레기 기준을 확인해 배출하고, 빈 용기는 씻어서 분리배출합니다.'],
+        caution: '염분이나 당분이 매우 높은 장류·소스는 지자체별로 배출 제한이나 주의 기준이 다를 수 있습니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '지자체 기준에 따라 배출하고, 빈 용기는 물로 헹궈 재질별로 분리배출합니다.',
+          polluted: '용기 입구나 표면에 묻은 양념은 닦거나 헹군 뒤 용기를 분리배출합니다.',
+          severelyPolluted: '변질·부패했거나 용기 세척이 어려운 경우 지자체 기준을 확인해 처리합니다.',
+          damaged: '용기가 깨지거나 찌그러진 경우 내용물이 새지 않도록 조치한 뒤 기준에 따라 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 음식물 쓰레기로 부적합한 양념·장류는 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'food_oil_stained_tofu_etc',
+        name: '식용유가 묻은 음식·두부·콩·식품 부산물',
+        keywords: ['식용유', '기름묻은음식', '두부', '콩', '식품부산물', '양념', '기타식품', '고기'],
+        category: '음식물 쓰레기',
+        subCategory: '양념 및 기타 식품',
+        type: '음식물 쓰레기',
+        material: '두부·콩·식품 부산물',
+        emoji: '🧈',
+        prep: '두부·콩 등 식품 부산물의 물기를 빼고, 기름이 과도한 경우 지자체 기준을 확인합니다.',
+        steps: ['물기를 제거한 뒤 지자체 기준에 따라 배출합니다.'],
+        caution: '순수 폐식용유는 별도 수거함 또는 지자체 기준에 따라 처리하고, 기름이 과도한 음식은 지자체 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '물기를 뺀 두부·콩·식품 부산물은 음식물 쓰레기 기준에 따라 배출합니다.',
+          polluted: '양념이나 기름이 묻은 경우 물기·기름기를 줄인 뒤 배출합니다.',
+          severelyPolluted: '기름이 지나치게 많거나 상해 악취·이물질이 생긴 경우 지자체 기준을 확인합니다.',
+          damaged: '부서진 두부나 껍질·조각도 물기를 제거해 기준에 맞게 배출합니다.',
+          nonRecyclableAlt: '지자체 기준상 부적합한 품목이나 폐식용유 등은 지자체 안내 및 일반쓰레기(종량제 봉투) 기준으로 배출합니다.'
+        })
+      },
+
+      // ===== ⑪ 음식물 쓰레기와 혼동하기 쉬운 품목 (상세 안내) =====
+      {
+        id: 'confusing_animal_bones',
+        name: '[혼동 주의] 닭 뼈·돼지 뼈·소 뼈',
+        keywords: ['닭뼈', '돼지뼈', '소뼈', '치킨뼈', '갈비뼈', '뼈', '고기', '육류', '음식물쓰레기'],
+        category: '음식물 쓰레기',
+        subCategory: '음식물 쓰레기와 혼동하기 쉬운 품목',
+        type: '일반쓰레기',
+        material: '동물성 뼈 (음식물 쓰레기 아님)',
+        emoji: '🦴',
+        prep: '살코기와 양념을 정리하고 날카로운 뼈 끝은 종이 등으로 감쌉니다.',
+        steps: ['음식물 쓰레기가 아닌 일반쓰레기(종량제 봉투)에 담아 배출합니다.'],
+        caution: '고기 음식에서 나왔다고 음식물 쓰레기로 버리면 안 됩니다. 딱딱한 동물 뼈는 일반쓰레기입니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '살코기를 분리한 뒤 일반쓰레기(종량제 봉투)에 배출합니다.',
+          polluted: '양념이나 기름이 묻은 경우에도 재활용·음식물이 아니므로 일반쓰레기 봉투에 담아 배출합니다.',
+          severelyPolluted: '기름·오염·냄새가 심한 경우 봉투를 잘 묶어 일반쓰레기(종량제 봉투)로 배출합니다.',
+          damaged: '부러지거나 뾰족하게 쪼개진 뼈는 봉투를 뚫지 않도록 감싸 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '동물 뼈는 음식물 쓰레기 제외 품목이므로 반드시 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'confusing_fish_bones',
+        name: '[혼동 주의] 생선 뼈·생선 가시',
+        keywords: ['생선뼈', '생선가시', '어류뼈', '뼈', '가시', '생선', '해산물', '음식물쓰레기'],
+        category: '음식물 쓰레기',
+        subCategory: '음식물 쓰레기와 혼동하기 쉬운 품목',
+        type: '일반쓰레기',
+        material: '어류 뼈·가시 (음식물 쓰레기 아님)',
+        emoji: '🦴',
+        prep: '생선 살을 발라내고 가시에 찔리지 않도록 주의합니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 담아 배출합니다.'],
+        caution: '생선 살은 음식물 쓰레기일 수 있으나, 단단한 생선 뼈와 가시는 일반쓰레기입니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '일반쓰레기(종량제 봉투)에 배출합니다.',
+          polluted: '양념이나 기름이 묻은 경우 물기를 줄여 일반쓰레기 봉투에 배출합니다.',
+          severelyPolluted: '부패·악취가 심한 경우 봉투에 밀봉해 일반쓰레기(종량제 봉투)로 배출합니다.',
+          damaged: '부러지거나 날카로운 가시는 봉투를 뚫지 않도록 싸서 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '단단한 생선 뼈·가시는 음식물 쓰레기가 아니므로 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'confusing_shells',
+        name: '[혼동 주의] 조개껍데기·굴껍데기·게 껍데기',
+        keywords: ['조개껍데기', '굴껍데기', '게껍데기', '껍데기', '조개', '게', '생선', '해산물', '음식물쓰레기'],
+        category: '음식물 쓰레기',
+        subCategory: '음식물 쓰레기와 혼동하기 쉬운 품목',
+        type: '일반쓰레기',
+        material: '패각·갑각류 껍데기 (음식물 쓰레기 아님)',
+        emoji: '🐚',
+        prep: '살과 국물·이물질을 제거하고 물기를 뺍니다.',
+        steps: ['일반쓰레기(종량제 봉투) 또는 지자체별 별도 수거 기준에 따라 배출합니다.'],
+        caution: '딱딱한 조개껍데기·굴껍데기·게 껍데기는 일반 음식물 쓰레기와 구분해 배출해야 합니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '이물질을 털고 일반쓰레기(종량제 봉투)로 배출합니다.',
+          polluted: '국물이나 갯벌 흙이 묻은 경우 물기를 빼서 일반쓰레기로 배출합니다.',
+          severelyPolluted: '냄새나 오염이 심한 경우 봉투에 담아 일반쓰레기(종량제 봉투)로 배출합니다.',
+          damaged: '깨지거나 날카로운 조각이 생긴 경우 봉투가 찢어지지 않게 싸서 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '지자체별 별도 수거 기준이 있는 경우 해당 지침을 따르고, 그 외에는 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'confusing_eggshell',
+        name: '[혼동 주의] 달걀 껍데기',
+        keywords: ['달걀껍데기', '계란껍데기', '달걀껍질', '계란껍질', '달걀', '계란', '유제품', '음식물쓰레기'],
+        category: '음식물 쓰레기',
+        subCategory: '음식물 쓰레기와 혼동하기 쉬운 품목',
+        type: '일반쓰레기',
+        material: '석회질 껍데기 (음식물 쓰레기 아님)',
+        emoji: '🥚',
+        prep: '물기를 제거합니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 담아 배출합니다.'],
+        caution: '계란 내용물은 음식물 쓰레기일 수 있으나, 달걀 껍데기는 일반쓰레기로 배출합니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '물기를 제거한 뒤 일반쓰레기(종량제 봉투)에 배출합니다.',
+          polluted: '달걀 잔여물이나 양념이 묻은 경우 물기를 줄여 일반쓰레기로 배출합니다.',
+          severelyPolluted: '오염·냄새가 심한 경우에도 일반쓰레기(종량제 봉투)로 배출합니다.',
+          damaged: '잘게 부서진 껍데기는 가루가 날리지 않도록 봉투에 담아 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '음식물 쓰레기가 아니므로 종량제 봉투로 배출합니다 (지자체별 별도 수거 시 해당 지침 확인).'
+        })
+      },
+      {
+        id: 'confusing_hard_shells_seeds',
+        name: '[혼동 주의] 호두·밤 딱딱한 껍데기 및 복숭아씨·아보카도씨',
+        keywords: ['호두', '밤', '호두껍질', '밤껍질', '복숭아씨', '아보카도씨', '씨앗', '과일', '음식물쓰레기'],
+        category: '음식물 쓰레기',
+        subCategory: '음식물 쓰레기와 혼동하기 쉬운 품목',
+        type: '일반쓰레기',
+        material: '단단한 껍데기·씨앗 (음식물 쓰레기 아님)',
+        emoji: '🌰',
+        prep: '알맹이·과육과 분리하고 물기를 뺍니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 담아 배출합니다.'],
+        caution: '과일·견과류라도 호두·밤의 딱딱한 껍데기나 복숭아·아보카도·망고 등의 단단한 씨앗은 일반쓰레기입니다.',
+        conditionGuide: buildConditionGuide({
+          normal: '일반쓰레기(종량제 봉투)에 담아 배출합니다.',
+          polluted: '과즙이나 기름·물기가 묻은 경우 물기를 제거한 뒤 일반쓰레기로 배출합니다.',
+          severelyPolluted: '부패하거나 곰팡이·오염이 생긴 경우에도 일반쓰레기(종량제 봉투)로 배출합니다.',
+          damaged: '쪼개지거나 부서진 조각도 일반쓰레기(종량제 봉투)로 배출합니다.',
+          nonRecyclableAlt: '단단한 껍데기·씨앗류는 음식물 쓰레기 제외 품목이므로 종량제 봉투로 배출합니다.'
+        })
+      },
+      {
+        id: 'confusing_teabag_coffee_corn_pineapple',
+        name: '[혼동 주의] 티백·커피 찌꺼기·옥수수대·파인애플 단단한 부분',
+        keywords: ['티백', '커피찌꺼기', '옥수수대', '옥수수속대', '파인애플', '파인애플껍질', '과일', '채소', '음식물쓰레기'],
+        category: '음식물 쓰레기',
+        subCategory: '음식물 쓰레기와 혼동하기 쉬운 품목',
+        type: '일반쓰레기',
+        material: '섬유·단단한 식물 부위 (일반쓰레기)',
+        emoji: '🍵',
+        prep: '물기를 충분히 줄이고 포장재·실 등 이물질을 확인합니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 담아 배출합니다.'],
+        caution: '옥수수대, 파인애플의 딱딱한 껍질·심, 티백·커피 찌꺼기 등은 지자체 기준상 일반쓰레기로 배출하는 경우가 많으니 지역 기준을 확인하세요.',
+        conditionGuide: buildConditionGuide({
+          normal: '물기를 뺀 뒤 일반쓰레기(종량제 봉투)에 배출합니다.',
+          polluted: '음료·과즙·물기가 묻은 경우 수분을 줄인 뒤 일반쓰레기로 배출합니다.',
+          severelyPolluted: '곰팡이나 악취·이물질이 섞인 경우 봉투에 담아 일반쓰레기(종량제 봉투)로 배출합니다.',
+          damaged: '찢어지거나 잘린 조각도 일반쓰레기(종량제 봉투)로 배출합니다.',
+          nonRecyclableAlt: '지자체 또는 매장별 별도 수거 기준이 있는 경우 해당 안내를 따르고, 그 외에는 일반쓰레기(종량제 봉투)로 배출합니다.'
+        })
+      },
+      {
+        id: 'apple_peel', name: '사과 껍질·심', keywords: ['사과', '사과껍질', '사과심', '과일'], category: '음식물 쓰레기', type: '음식물 쓰레기', material: '식물성 음식물', emoji: '🍎',
+        prep: '물기를 빼고 단단한 씨앗은 분리합니다.',
+        steps: ['물기를 빼서 음식물 쓰레기 전용 수거함에 배출합니다.'],
+        caution: '딱딱한 씨앗은 분리해 일반쓰레기로 버리세요.',
+        conditionGuide: {
+          normal: '물기를 제거한 뒤 음식물 쓰레기 전용 수거함에 배출합니다.',
+          polluted: '흙이나 씻은 물기가 묻은 경우 물기를 털어내고 제거한 뒤 음식물 쓰레기로 배출합니다.',
+          severelyPolluted: '심하게 상했거나 다른 이물질이 섞여 음식물 처리에 지장을 줄 수 있는 경우 지자체 기준에 따라 일반쓰레기로 분류합니다.',
+          damaged: '잘게 잘리거나 뭉개진 껍질·과육은 물기를 빼서 음식물 쓰레기로 배출합니다.',
+          nonRecyclableAlt: '단단한 사과 씨앗이나 지자체 기준상 음식물 쓰레기에서 제외되는 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+      {
+        id: 'tangerine_peel', name: '귤 껍질', keywords: ['귤', '귤껍질', '감귤', '오렌지껍질'], category: '음식물 쓰레기', type: '음식물 쓰레기', material: '식물성 음식물', emoji: '🍊',
+        prep: '물기를 제거합니다.',
+        steps: ['일반 생귤 껍질은 음식물 쓰레기통에 배출합니다.'],
+        caution: '바짝 말린 귤 껍질은 일반쓰레기로 분류되는 경우가 많습니다.',
+        conditionGuide: {
+          normal: '물기를 제거한 일반 생귤 껍질은 음식물 쓰레기로 배출합니다.',
+          polluted: '즙이나 물기가 묻은 경우 물기를 짜낸 뒤 음식물 쓰레기로 배출합니다.',
+          severelyPolluted: '곰팡이가 피었거나 다른 이물질과 뒤섞여 분리하기 어려운 경우 지자체 기준에 따라 일반쓰레기로 처리합니다.',
+          damaged: '찢어지거나 조각난 생귤 껍질은 물기를 제거해 음식물 쓰레기로 버립니다.',
+          nonRecyclableAlt: '바짝 건조된 진피 상태이거나 지자체 기준상 일반쓰레기에 해당하는 경우 종량제 봉투로 배출합니다.'
+        }
+      },
+      {
+        id: 'watermelon_peel', name: '수박·멜론 껍질', keywords: ['수박', '수박껍질', '멜론', '멜론껍질'], category: '음식물 쓰레기', type: '음식물 쓰레기', material: '식물성 음식물', emoji: '🍉',
+        prep: '크기가 크면 잘게 자르고 물기를 뺍니다.',
+        steps: ['물기를 제거한 뒤 음식물 쓰레기로 배출합니다.'],
+        caution: '지자체마다 수박/멜론 껍질의 음식물 쓰레기 인정 여부가 다를 수 있습니다.',
+        conditionGuide: {
+          normal: '적당한 크기로 자르고 물기를 뺀 뒤 지자체 기준에 따라 음식물 쓰레기로 배출합니다.',
+          polluted: '과육이나 당분·물기가 남은 경우 물기를 최대한 제거한 뒤 배출합니다.',
+          severelyPolluted: '부패가 심하거나 이물질이 묻어 처리가 어려운 경우 지자체 지침에 따라 배출합니다.',
+          damaged: '으깨지거나 조각난 상태라도 수분을 줄인 뒤 지자체 기준에 맞춰 배출합니다.',
+          nonRecyclableAlt: '거주 지자체에서 수박·멜론 껍질을 일반쓰레기로 분류하는 경우 물기를 빼고 종량제 봉투에 배출합니다.'
+        }
+      },
+      {
+        id: 'potato_carrot_peel', name: '감자·당근 껍질', keywords: ['감자', '감자껍질', '당근', '당근껍질', '채소'], category: '음식물 쓰레기', type: '음식물 쓰레기', material: '채소 부산물', emoji: '🥔',
+        prep: '흙을 털어내고 물기를 뺍니다.',
+        steps: ['물기를 제거해 음식물 쓰레기로 배출합니다.'],
+        caution: '흙이 많이 묻은 뿌리나 마른 겉껍질은 일반쓰레기입니다.',
+        conditionGuide: {
+          normal: '흙과 물기를 털어낸 뒤 음식물 쓰레기로 배출합니다.',
+          polluted: '흙이나 조리 중 묻은 물기가 있는 경우 흙을 털어내고 물기를 제거한 뒤 배출합니다.',
+          severelyPolluted: '흙덩이가 두껍게 굳었거나 상한 부분이 많아 이물질이 섞인 경우 흙을 최대한 털고 지자체 기준을 확인합니다.',
+          damaged: '잘게 깎여 조각난 껍질은 물기를 빼서 음식물 쓰레기로 배출합니다.',
+          nonRecyclableAlt: '마른 겉껍질이나 뿌리 끝부분 등 지자체 기준상 일반쓰레기로 구분되는 경우 종량제 봉투에 배출합니다.'
+        }
+      },
+      {
+        id: 'food_general', name: '음식물 쓰레기 (밥·빵·면)', keywords: ['음식물', '음식물쓰레기', '밥', '빵', '면', '남은음식'], category: '음식물 쓰레기', type: '음식물 쓰레기', material: '일반 음식물', emoji: '🍚',
+        prep: '국물과 물기를 짜내고 비닐·이쑤시개 등 이물질을 제거합니다.',
+        steps: ['물기를 뺀 뒤 음식물 쓰레기 전용 용기나 종량제 봉투에 배출합니다.'],
+        caution: '염분이 너무 많거나 이물질이 섞이지 않도록 주의하고, 지자체 기준을 확인하세요.',
+        conditionGuide: {
+          normal: '국물과 물기를 뺀 뒤 음식물 쓰레기 전용 용기나 봉투에 배출합니다.',
+          polluted: '양념이나 국물이 묻은 경우 국물을 따라내고 물기를 짜낸 뒤 배출합니다.',
+          severelyPolluted: '염분이 과도하거나 뼈·조개껍데기·비닐 등 이물질이 섞여 분리가 어려운 경우 지자체 기준을 확인합니다.',
+          damaged: '으깨지거나 퍼진 음식물이라도 수분을 줄여 음식물 쓰레기 기준에 맞게 배출합니다.',
+          nonRecyclableAlt: '음식물 쓰레기 배출이 부적합한 경우 물기를 제거한 뒤 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+
+      {
+        id: 'onion_garlic_peel', name: '양파·마늘 껍질', keywords: ['양파', '양파껍질', '마늘', '마늘껍질', '대파뿌리'], category: '생활용품 및 일반쓰레기', type: '일반쓰레기', material: '마른 채소 껍질', emoji: '🧅',
+        prep: '물기를 제거합니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 담아 배출합니다.'],
+        caution: '섬유질이 질겨 동물의 사료나 퇴비로 쓰기 어려워 일반쓰레기로 분류됩니다.',
+        conditionGuide: {
+          normal: '일반쓰레기(종량제 봉투)에 담아 배출합니다.',
+          polluted: '흙이나 조리 잔여물이 묻은 경우 털어낸 뒤 일반쓰레기로 배출합니다.',
+          severelyPolluted: '곰팡이나 습기·이물질이 묻은 경우에도 재활용이 아니므로 일반쓰레기(종량제 봉투)에 배출합니다.',
+          damaged: '잘게 찢어지거나 부스러진 껍질은 날리지 않게 모아 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '사료·퇴비 재활용이 어려운 품목이므로 지자체 기준에 따라 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+      {
+        id: 'egg_shell', name: '달걀 껍데기', keywords: ['달걀', '계란', '달걀껍데기', '계란껍질', '달걀껍질'], category: '생활용품 및 일반쓰레기', type: '일반쓰레기', material: '석회질', emoji: '🥚',
+        prep: '물기를 제거합니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 버립니다.'],
+        caution: '음식물 쓰레기로 헷갈리기 쉽지만 딱딱해 분쇄기를 손상시키므로 일반쓰레기입니다.',
+        conditionGuide: {
+          normal: '물기를 제거한 뒤 일반쓰레기(종량제 봉투)에 배출합니다.',
+          polluted: '달걀 흰자나 노른자·양념이 묻은 경우 물기를 뺀 뒤 일반쓰레기로 배출합니다.',
+          severelyPolluted: '음식물 잔여물이 굳거나 악취가 나는 경우에도 일반쓰레기(종량제 봉투)에 담아 버립니다.',
+          damaged: '심하게 부서져 잘게 조각난 경우 가루가 날리지 않도록 봉투에 담아 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '일반 음식물 쓰레기와 구분되는 품목이므로 종량제 봉투로 배출합니다 (지자체별 별도 수거 시 해당 지침 확인).'
+        }
+      },
+      {
+        id: 'shellfish', name: '조개껍데기', keywords: ['조개', '조개껍데기', '굴껍질', '전복껍질'], category: '생활용품 및 일반쓰레기', type: '일반쓰레기', material: '패각류', emoji: '🦪',
+        prep: '이물질을 털어냅니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 배출합니다.'],
+        caution: '단단해 사료화가 불가능합니다.',
+        conditionGuide: {
+          normal: '이물질을 털어낸 뒤 일반쓰레기(종량제 봉투)에 배출합니다.',
+          polluted: '국물이나 갯벌 흙이 묻은 경우 털어내고 물기를 뺀 뒤 일반쓰레기로 배출합니다.',
+          severelyPolluted: '심하게 오염되거나 냄새가 나는 경우 봉투에 밀봉해 일반쓰레기로 배출합니다.',
+          damaged: '깨지거나 날카로운 조각이 생긴 경우 봉투가 찢어지지 않도록 감싸 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '단단한 패각류는 일반쓰레기(종량제 봉투) 또는 지자체별 별도 처리 기준에 따라 배출합니다.'
+        }
+      },
+      {
+        id: 'chicken_bone', name: '치킨 뼈 / 생선 뼈·가시', keywords: ['치킨뼈', '뼈', '닭뼈', '생선뼈', '생선가시', '돼지뼈'], category: '생활용품 및 일반쓰레기', type: '일반쓰레기', material: '동물성 뼈', emoji: '🍗',
+        prep: '살코기를 최대한 분리합니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 배출합니다.'],
+        caution: '딱딱한 뼈와 가시는 음식물 쓰레기가 아닙니다.',
+        conditionGuide: {
+          normal: '일반쓰레기(종량제 봉투)에 담아 배출합니다.',
+          polluted: '양념이나 기름이 묻은 경우 물기를 제거한 뒤 일반쓰레기로 배출합니다.',
+          severelyPolluted: '기름기가 많거나 부패가 진행 중인 경우 종량제 봉투에 담아 일반쓰레기로 배출합니다.',
+          damaged: '부러지거나 뾰족한 뼈·가시는 봉투를 뚫지 않도록 감싸서 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '음식물 쓰레기가 아니므로 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+      {
+        id: 'fruit_seed', name: '과일 씨앗 / 복숭아 씨', keywords: ['씨앗', '과일씨앗', '복숭아씨', '망고씨', '아보카도씨'], category: '생활용품 및 일반쓰레기', type: '일반쓰레기', material: '단단한 씨앗', emoji: '🍑',
+        prep: '과육을 제거합니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 배출합니다.'],
+        caution: '단단한 핵과류 씨앗은 일반쓰레기로 버리세요.',
+        conditionGuide: {
+          normal: '과육을 제거한 뒤 일반쓰레기(종량제 봉투)에 배출합니다.',
+          polluted: '과즙이나 점액이 묻은 경우 물기를 뺀 뒤 일반쓰레기로 배출합니다.',
+          severelyPolluted: '부패하거나 이물질이 붙은 상태라도 일반쓰레기(종량제 봉투)에 배출합니다.',
+          damaged: '쪼개지거나 조각난 씨앗도 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '단단한 씨앗류는 음식물 쓰레기가 아니므로 종량제 봉투에 버립니다.'
+        }
+      },
+      {
+        id: 'coffee_tea_grounds', name: '커피 찌꺼기 / 차 찌꺼기', keywords: ['커피', '커피찌꺼기', '원두찌꺼기', '차찌꺼기', '티백'], category: '생활용품 및 일반쓰레기', type: '일반쓰레기', material: '식물성 찌꺼기', emoji: '☕',
+        prep: '수분을 잘 말립니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 배출합니다.'],
+        caution: '지자체나 매장에 별도 퇴비화·재활용 수거함이 있는 경우 안내에 따라 배출할 수 있습니다.',
+        conditionGuide: {
+          normal: '수분을 말린 뒤 일반쓰레기(종량제 봉투)에 배출합니다.',
+          polluted: '우유·시럽·음료 잔여물이 섞인 경우 수분을 줄여 일반쓰레기로 배출합니다.',
+          severelyPolluted: '곰팡이가 생겼거나 다른 이물질이 섞인 경우 밀봉해 일반쓰레기로 배출합니다.',
+          damaged: '티백 부직포나 필터가 찢어진 경우 내용물이 새지 않도록 담아 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '별도 수거함이 없는 경우 일반쓰레기(종량제 봉투)로 배출하며, 지자체·매장 수거 기준을 확인하세요.'
+        }
+      },
+
+      {
+        id: 'pet_clear', name: '투명 페트병', keywords: ['투명페트병', '페트병', 'PET병', '플라스틱병', '생수병', '페트'], category: '플라스틱', type: '재활용품', material: '무색 PET', emoji: '🧴',
+        prep: '내용물을 비우고 물로 헹군 뒤 라벨을 제거합니다.',
+        steps: ['내용물을 비우고 헹굽니다.', '비닐 라벨을 떼어 비닐류로 버립니다.', '압착 후 뚜껑을 닫아 투명 페트병 전용함에 배출합니다.'],
+        caution: '유색 페트병은 일반 플라스틱으로 배출하세요.',
+        conditionGuide: {
+          normal: '내용물을 비우고 헹군 뒤 라벨을 제거하고 압착해 투명 페트병 전용함에 배출합니다.',
+          polluted: '음료 잔여물이나 가벼운 이물질이 묻은 경우 물로 깨끗이 헹군 뒤 라벨을 떼고 배출합니다.',
+          severelyPolluted: '기름때나 화학물질·색소 등이 헹궈도 지워지지 않는 경우 투명 페트병으로 재활용하기 어려우므로 지자체 기준에 따라 처리합니다.',
+          damaged: '찌그러지거나 압착된 상태는 정상이며, 날카롭게 찢어져 다칠 우려가 있는 경우 안전하게 담아 배출합니다.',
+          nonRecyclableAlt: '오염이 심해 재활용이 어려운 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+      {
+        id: 'pet_color', name: '일반(유색) 페트병', keywords: ['일반페트병', '유색페트병', '맥주페트병', '페트'], category: '플라스틱', type: '재활용품', material: '유색 PET', emoji: '🧴',
+        prep: '내용물을 비우고 헹군 뒤 라벨을 뗍니다.',
+        steps: ['물기를 빼고 일반 플라스틱류로 배출합니다.'],
+        caution: '투명 페트병 전용함에 넣지 마세요.',
+        conditionGuide: {
+          normal: '내용물을 비우고 헹군 뒤 라벨을 제거해 일반 플라스틱류로 배출합니다.',
+          polluted: '음료 흔적이나 가벼운 오염이 있는 경우 깨끗이 세척한 뒤 배출합니다.',
+          severelyPolluted: '세척해도 오염이 남거나 다른 물질이 굳어 제거되지 않는 경우 재활용이 어렵습니다.',
+          damaged: '찌그러지거나 일부 긁힌 정도는 배출 가능하며, 날카로운 파편은 주의해 처리합니다.',
+          nonRecyclableAlt: '오염이 제거되지 않아 재활용이 불가능한 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+      {
+        id: 'delivery_plastic', name: '배달 용기·플라스틱 용기', keywords: ['배달용기', '플라스틱용기', '반찬통', '플라스틱', '도시락'], category: '플라스틱', type: '재활용품', material: 'PP / PS / PET', emoji: '🥡',
+        prep: '음식물과 기름기를 세제로 씻고 비닐 실링을 떼어냅니다.',
+        steps: ['깨끗이 헹궈 말린 뒤 플라스틱류로 배출합니다.'],
+        caution: '세척해도 색소나 기름 오염이 지워지지 않으면 일반쓰레기로 버립니다.',
+        conditionGuide: {
+          normal: '음식물과 기름기를 씻어내고 물기를 뺀 뒤 플라스틱류로 배출합니다.',
+          polluted: '양념이나 기름이 묻은 경우 주방세제 등으로 세척해 이물질을 제거한 뒤 배출합니다.',
+          severelyPolluted: '세척해도 기름때·고춧기름 색소·이물질이 지워지지 않는 경우 재활용이 어렵습니다.',
+          damaged: '금이 가거나 일부 찢어지거나 열로 변형된 경우에도 깨끗이 씻을 수 있다면 플라스틱으로 배출하되, 복합·파손 상태에 따라 지자체 기준을 확인합니다.',
+          nonRecyclableAlt: '세척 후에도 오염이 남거나 재활용 불가 판정을 받은 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+      {
+        id: 'plastic_cup', name: '플라스틱 컵·뚜껑', keywords: ['플라스틱컵', '아이스컵', '플라스틱뚜껑', '뚜껑', '빨대'], category: '플라스틱', type: '재활용품', material: 'PET / PP', emoji: '🥤',
+        prep: '음료 잔여물을 비우고 헹굽니다.',
+        steps: ['플라스틱류로 배출합니다.'],
+        caution: '빨대는 일반쓰레기로 배출해 주세요.',
+        conditionGuide: {
+          normal: '음료를 비우고 물로 헹군 뒤 플라스틱류로 배출합니다.',
+          polluted: '커피·음료 자국이 남은 경우 헹궈서 이물질을 제거한 뒤 배출합니다.',
+          severelyPolluted: '세척해도 제거되지 않는 이물질이 묻었거나 재질 표시가 불분명한 경우 지자체 기준을 확인합니다.',
+          damaged: '찌그러지거나 금이 간 경우 깨끗한 상태라면 플라스틱으로 배출하고, 날카로운 조각은 주의합니다.',
+          nonRecyclableAlt: '재활용이 어려운 오염·불명확 품목이나 빨대 등은 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+      {
+        id: 'yogurt_shampoo', name: '요구르트병·샴푸통·세제통', keywords: ['요구르트병', '야쿠르트병', '샴푸통', '세제통', '린스통'], category: '플라스틱', type: '재활용품', material: 'PE / PP / PS', emoji: '🧼',
+        prep: '내용물을 비우고 헹군 뒤 펌프 등 이물질을 분리합니다.',
+        steps: ['플라스틱류로 배출합니다.'],
+        caution: '펌프 내부 금속 스프링은 재활용을 방해하므로 분리하거나 지자체 기준을 확인하세요.',
+        conditionGuide: {
+          normal: '내용물을 비우고 물로 헹군 뒤 플라스틱류로 배출합니다.',
+          polluted: '세제·로션·음료 잔여물이 남은 경우 깨끗이 헹궈 잔여물을 줄인 뒤 배출합니다.',
+          severelyPolluted: '내용물이 굳었거나 세척이 불가능한 오염·이물질이 남은 경우 재활용이 어렵습니다.',
+          damaged: '찌그러지거나 펌프·뚜껑 일부가 파손된 경우 분리 가능한 부위는 나누고 지자체 기준에 맞춰 배출합니다.',
+          nonRecyclableAlt: '세척이 어렵거나 복합 재질 분리가 불가능한 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+
+      {
+        id: 'newspaper_book', name: '신문지·책·종이봉투', keywords: ['신문지', '책', '잡지', '종이', '종이봉투', '노트'], category: '종이 및 종이류', type: '재활용품', material: '종이', emoji: '📰',
+        prep: '비닐 코팅 표지, 스프링, 테이프를 제거합니다.',
+        steps: ['차곡차곡 묶거나 쌓아 종이류로 배출합니다.'],
+        caution: '물에 젖거나 오염된 종이는 일반쓰레기입니다.',
+        conditionGuide: {
+          normal: '스프링·비닐 등을 제거하고 펼쳐서 묶거나 쌓아 종이류로 배출합니다.',
+          polluted: '먼지나 가벼운 자국이 있는 경우 털어내고 종이류로 배출합니다.',
+          severelyPolluted: '음식물·기름·잉크·오물 등이 심하게 묻었거나 곰팡이가 핀 경우 종이 재활용이 어렵습니다.',
+          damaged: '찢어지거나 구겨진 종이도 깨끗하고 건조하다면 종이류로 배출할 수 있으나, 젖거나 훼손이 심하면 구분합니다.',
+          nonRecyclableAlt: '물에 젖거나 심하게 오염·훼손된 종이는 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+      {
+        id: 'paper_box', name: '종이 상자·택배 상자', keywords: ['종이상자', '택배상자', '박스', '골판지', '상자'], category: '종이 및 종이류', type: '재활용품', material: '골판지', emoji: '📦',
+        prep: '송장 스티커와 테이프를 제거합니다.',
+        steps: ['납작하게 펼쳐서 종이류로 배출합니다.'],
+        caution: '기름에 심하게 젖은 부분은 찢어서 일반쓰레기로 버리세요.',
+        conditionGuide: {
+          normal: '테이프와 송장을 떼고 납작하게 접어 종이류로 배출합니다.',
+          polluted: '먼지나 테이프 잔여물이 조금 남은 경우 테이프를 최대한 제거한 뒤 배출합니다.',
+          severelyPolluted: '기름·음식물·약품 등으로 심하게 오염되거나 젖어 곰팡이가 생긴 경우 재활용이 어렵습니다.',
+          damaged: '찢어지거나 구겨진 상자라도 오염이 없고 건조하면 종이류로 배출하며, 오염된 부위만 떼어내기도 합니다.',
+          nonRecyclableAlt: '기름에 젖었거나 심하게 오염된 부분은 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+
+      {
+        id: 'milk_pack', name: '우유팩·주스팩·멸균팩', keywords: ['우유팩', '주스팩', '멸균팩', '종이팩', '두유팩'], category: '종이팩', type: '재활용품', material: '살균팩 / 멸균팩', emoji: '🥛',
+        prep: '내용물을 비우고 물로 헹군 뒤 펼쳐 말립니다.',
+        steps: ['일반 종이류와 구분해 종이팩 전용 수거함에 배출합니다.'],
+        caution: '지자체별로 일반 종이팩과 멸균팩 수거함이 다를 수 있으니 확인하세요.',
+        conditionGuide: {
+          normal: '내용물을 비우고 헹군 뒤 펼쳐 말려 종이팩 전용 수거함에 배출합니다.',
+          polluted: '우유·주스 자국이 남은 경우 물로 헹궈 잔여물을 제거한 뒤 배출합니다.',
+          severelyPolluted: '내부 부패·곰팡이나 세척되지 않는 이물질이 남은 경우 재활용이 어렵습니다.',
+          damaged: '가위로 잘라 펼치거나 접힌 상태는 정상이며, 심하게 훼손되거나 오염된 경우 지자체 기준을 확인합니다.',
+          nonRecyclableAlt: '세척 불가·오염이 심해 재활용이 어려운 경우 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+
+      {
+        id: 'glass_bottles', name: '유리병·소주병·맥주병', keywords: ['유리병', '소주병', '맥주병', '음료수병', '유리'], category: '유리', type: '재활용품', material: '유리', emoji: '🍾',
+        prep: '내용물을 비우고 헹군 뒤 뚜껑을 분리합니다.',
+        steps: ['유리병 수거함에 배출합니다.'],
+        caution: '빈용기 보증금 병은 마트 등에서 보증금 환불이 가능합니다.',
+        conditionGuide: {
+          normal: '내용물을 비우고 헹군 뒤 뚜껑을 제거해 유리병 수거함에 배출합니다.',
+          polluted: '음료·양념 흔적이 남은 경우 물로 헹궈 잔여물을 비운 뒤 배출합니다.',
+          severelyPolluted: '세척되지 않는 기름·화학물질·이물질이 깊게 남은 경우 지자체 기준을 확인해 처리합니다.',
+          damaged: '깨지거나 금이 간 유리병은 유리병 수거함에 넣지 말고 신문지 등으로 안전하게 감싸 배출합니다.',
+          nonRecyclableAlt: '깨진 유리병이나 재활용 불가 유리류는 일반쓰레기 또는 지자체 불연성 쓰레기 마대에 안전하게 배출합니다.'
+        }
+      },
+
+      {
+        id: 'metal_cans', name: '음료수 캔·참치 캔·알루미늄 캔', keywords: ['음료수캔', '참치캔', '알루미늄캔', '캔', '통조림', '스팸캔'], category: '캔 및 고철', type: '재활용품', material: '알루미늄 / 철', emoji: '🥫',
+        prep: '내용물을 비우고 헹군 뒤 플라스틱 뚜껑을 뗍니다.',
+        steps: ['가능하면 압착해 캔류로 배출합니다.'],
+        caution: '스프레이·부탄가스 캔은 실외에서 가스를 완전히 뺀 뒤 구멍을 뚫어 배출하세요.',
+        conditionGuide: {
+          normal: '내용물을 비우고 헹군 뒤 캔류로 배출합니다.',
+          polluted: '음료나 기름 잔여물이 남은 경우 세척해 이물질을 제거한 뒤 배출합니다.',
+          severelyPolluted: '세척해도 기름·오염이 심하게 남았거나 가스·유해물질이 잔류한 경우 안전 조치 후 지자체 기준을 확인합니다.',
+          damaged: '찌그러지거나 압착된 캔은 배출 가능하나, 날카로운 절단면이나 캔 뚜껑에 손을 베이지 않도록 주의하세요.',
+          nonRecyclableAlt: '오염이나 잔여 위험물로 인해 재활용이 어려운 경우 지자체 기준에 따라 일반쓰레기 등으로 배출합니다.'
+        }
+      },
+      {
+        id: 'scrap_metal', name: '철제 용기·고철·냄비·프라이팬', keywords: ['고철', '냄비', '프라이팬', '철제용기', '쇠', '철'], category: '캔 및 고철', type: '재활용품', material: '금속 / 고철', emoji: '🍳',
+        prep: '다른 재질 손잡이나 유리 뚜껑을 분리합니다.',
+        steps: ['고철류로 배출합니다.'],
+        caution: '유리 뚜껑은 도자기·깨지는 생활용품 기준으로 배출하세요.',
+        conditionGuide: {
+          normal: '이물질을 제거하고 고철류로 배출합니다.',
+          polluted: '음식물이나 기름때가 묻은 경우 닦아내거나 세척한 뒤 배출합니다.',
+          severelyPolluted: '심하게 녹슬었거나 코팅이 벗겨지고 오염이 심한 경우 지자체 고철·대형폐기물 기준을 확인합니다.',
+          damaged: '찌그러지거나 손잡이가 헐거워진 금속 제품은 분리 가능한 부분을 나누어 고철 또는 지자체 기준에 따라 배출합니다.',
+          nonRecyclableAlt: '부피가 크거나 복합 재질로 분리 수거가 필요한 경우 지자체 배출 기준 또는 대형폐기물 안내를 따릅니다.'
+        }
+      },
+
+      {
+        id: 'vinyl_bags', name: '비닐봉지·과자 봉지·라면 봉지', keywords: ['비닐봉지', '과자봉지', '라면봉지', '비닐', '필름'], category: '비닐 및 필름류', type: '재활용품', material: '비닐류 (PP/PE)', emoji: '🛍️',
+        prep: '내용물과 가루를 털고 오염이 있으면 헹궈 말립니다.',
+        steps: ['투명 봉투에 모아 비닐류로 배출합니다.'],
+        caution: '세척해도 지워지지 않는 오염 비닐은 일반쓰레기입니다.',
+        conditionGuide: {
+          normal: '내용물과 부스러기를 털어내고 비닐류로 배출합니다.',
+          polluted: '음식물 부스러기나 가벼운 얼룩이 있는 경우 털거나 헹궈 말린 뒤 배출합니다.',
+          severelyPolluted: '기름·양념·이물질이 묻어 닦아도 오염이 남는 경우 비닐류로 재활용하기 어렵습니다.',
+          damaged: '찢어지거나 구멍 난 비닐도 깨끗하다면 비닐류로 배출 가능하지만, 다른 재질과 강하게 접착된 포장재는 구분합니다.',
+          nonRecyclableAlt: '세척해도 오염이 지워지지 않는 비닐은 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+
+      {
+        id: 'styrofoam', name: '스티로폼 상자·완충재', keywords: ['스티로폼', '스트로폼', '스티로폼상자', '완충재'], category: '스티로폼', type: '재활용품', material: 'EPS', emoji: '🧊',
+        prep: '테이프, 송장, 스티커를 제거합니다.',
+        steps: ['이물질을 비우고 스티로폼 수거함에 배출합니다.'],
+        caution: '색상이 있거나 음식물로 오염된 스티로폼은 일반쓰레기입니다.',
+        conditionGuide: {
+          normal: '테이프와 송장을 제거하고 깨끗한 스티로폼 수거함에 배출합니다.',
+          polluted: '흙이나 가벼운 먼지가 묻은 경우 털어낸 뒤 배출합니다.',
+          severelyPolluted: '생선·고기 국물이나 기름·색소 등으로 심하게 오염되어 씻어도 남는 경우 재활용이 어렵습니다.',
+          damaged: '잘게 부서지거나 조각난 스티로폼은 바람에 날리지 않도록 봉투에 담아 배출하며, 오염·착색 여부에 따라 구분합니다.',
+          nonRecyclableAlt: '오염이 심하거나 유색·복합 재질로 재활용이 어려운 스티로폼은 일반쓰레기(종량제 봉투)로 배출합니다.'
+        }
+      },
+
+      {
+        id: 'clothes_shoes', name: '헌 옷·신발·가방·이불', keywords: ['옷', '헌옷', '신발', '가방', '이불', '담요', '의류'], category: '의류 및 섬유류', type: '별도 수거', material: '섬유류', emoji: '👕',
+        prep: '재사용 가능한 물품과 폐기물을 구분합니다.',
+        steps: ['깨끗한 옷·신발·가방은 의류수거함에 배출합니다.'],
+        caution: '이불, 솜베개, 오염된 의류는 의류수거함에 넣지 말고 종량제 또는 대형폐기물로 버리세요.',
+        conditionGuide: {
+          normal: '깨끗하고 마른 옷·신발·가방은 의류수거함에 배출합니다.',
+          polluted: '가벼운 먼지나 오염이 있는 경우 세탁하거나 털어낸 뒤 의류수거함 기준에 맞춰 배출합니다.',
+          severelyPolluted: '기름·페인트·오물·곰팡이 등으로 심하게 오염된 경우 의류수거함에 넣지 않습니다.',
+          damaged: '심하게 찢어지거나 낡아 착용·재사용이 어려운 의류·신발·가방이나 이불·베개는 의류수거함 대신 별도 기준을 따릅니다.',
+          nonRecyclableAlt: '오염·훼손된 품목이나 이불류는 일반쓰레기(종량제 봉투) 또는 지자체 대형폐기물 기준에 따라 배출합니다.'
+        }
+      },
+
+      {
+        id: 'batteries', name: '건전지·보조배터리', keywords: ['건전지', '폐건전지', '보조배터리', '배터리', '충전지'], category: '건전지 및 배터리', type: '별도 수거', material: '유해 금속 포함', emoji: '🔋',
+        prep: '단자 접촉으로 인한 화재를 예방합니다.',
+        steps: ['폐건전지 전용 수거함에 배출합니다.'],
+        caution: '일반쓰레기와 섞어 버리지 마세요.',
+        conditionGuide: {
+          normal: '방전된 건전지·배터리는 폐건전지 전용 수거함에 배출합니다.',
+          polluted: '먼지나 가벼운 이물질이 묻은 경우 닦아낸 뒤 전용 수거함에 배출합니다.',
+          severelyPolluted: '누액이 흐르거나 부식·손상·부풀어 오름 등 이상이 있는 배터리는 합선·화재 위험이 크므로 안전하게 취급해 지자체 또는 지정 수거처에 문의합니다.',
+          damaged: '찌그러지거나 외관이 파손된 배터리는 일반쓰레기통에 버리지 말고 안전에 유의하며 별도 수거 기준을 확인하세요.',
+          nonRecyclableAlt: '전용 수거함 배출이 제한되거나 손상·누액이 발생한 경우 지자체 환경과·주민센터 등 공식 안내에 따라 안전하게 배출합니다.'
+        }
+      },
+
+      {
+        id: 'electronics', name: '휴대전화·충전기·이어폰', keywords: ['휴대전화', '핸드폰', '스마트폰', '충전기', '이어폰', '소형가전', '전자제품'], category: '전자제품 및 폐가전', type: '별도 수거', material: '전자폐기물', emoji: '📱',
+        prep: '개인정보를 초기화하고 배터리를 분리합니다.',
+        steps: ['소형 폐가전 수거함이나 주민센터에 배출합니다.'],
+        caution: '대형 가전은 폐가전 무상방문수거를 이용하세요.',
+        conditionGuide: {
+          normal: '개인정보 초기화 후 소형 폐가전 수거함 등에 배출합니다.',
+          polluted: '먼지나 생활 오염이 묻은 경우 닦아낸 뒤 배출합니다.',
+          severelyPolluted: '액체 유입이나 부식·오염이 심한 경우에도 일반쓰레기로 버리지 말고 폐가전 수거 기준을 확인합니다.',
+          damaged: '액정이 깨지거나 케이블·단자가 파손·고장 난 전자제품도 폐가전 수거 대상이 되므로 지자체·무상수거 기준을 확인해 배출합니다.',
+          nonRecyclableAlt: '단독 배출이 어려운 품목이나 대형 가전은 지자체 폐가전 수거 시스템 또는 주민센터 안내에 따라 배출합니다.'
+        }
+      },
+
+      {
+        id: 'lights', name: '형광등·LED 전구·백열전구', keywords: ['형광등', '전구', 'LED전구', '백열전구', '조명'], category: '조명 및 형광등', type: '별도 수거', material: '유리 / 수은 등', emoji: '💡',
+        prep: '깨지지 않도록 조심합니다.',
+        steps: ['형광등은 전용 수거함에, 깨진 전구·백열전구는 신문지로 감싸 불연성 마대나 종량제 봉투에 버립니다.'],
+        caution: 'LED 전구 배출 기준은 지자체 안내를 확인하세요.',
+        conditionGuide: {
+          normal: '형광등·조명 등은 깨지지 않게 전용 수거함이나 지자체 기준에 따라 배출합니다.',
+          polluted: '먼지나 기름때가 묻은 경우 닦아낸 뒤 파손되지 않도록 주의해 배출합니다.',
+          severelyPolluted: '심하게 오염되었거나 수은·유해물질 우려가 있는 조명은 파손에 주의하며 지자체 수거 지침을 확인합니다.',
+          damaged: '깨지거나 금이 간 형광등·전구는 유리 파편에 다치지 않도록 포장하거나 지자체 안내에 따라 별도 배출합니다.',
+          nonRecyclableAlt: '깨진 전구나 지자체 기준상 일반·불연성 처리 대상인 경우 신문지 등으로 감싸 지정 봉투·마대에 배출합니다.'
+        }
+      },
+
+      {
+        id: 'furniture', name: '책상·의자·침대·매트리스·소파', keywords: ['책상', '의자', '침대', '매트리스', '소파', '가구', '대형폐기물'], category: '대형폐기물 및 가구', type: '별도 수거', material: '목재 / 금속 / 섬유', emoji: '🛋️',
+        prep: '품목과 크기를 확인합니다.',
+        steps: ['지자체 신고 후 대형폐기물 스티커를 부착하거나 지정 배출합니다.'],
+        caution: '수수료는 지자체별로 다릅니다.',
+        conditionGuide: {
+          normal: '지자체 대형폐기물 신고 및 수수료 납부 후 지정 장소에 배출합니다.',
+          polluted: '오염이 있는 가구·매트리스라도 크기·품목 기준에 따라 대형폐기물로 신고 후 배출합니다.',
+          severelyPolluted: '심하게 오염되거나 악취·이물질이 묻은 대형 가구·매트리스 역시 지자체 대형폐기물 규정에 따라 처리합니다.',
+          damaged: '부서지거나 다리가 망가지고 찢어진 가구도 대형폐기물 대상이며, 분해 가능 여부나 수수료는 지자체 기준을 따릅니다.',
+          nonRecyclableAlt: '재활용센터 인수가 어려운 훼손·오염 가구는 지자체 대형폐기물 배출 절차를 이용하세요.'
+        }
+      },
+
+      {
+        id: 'broken_glass', name: '깨진 유리컵·유리컵·도자기·거울', keywords: ['깨진유리컵', '깨진유리', '유리컵', '도자기', '사기그릇', '거울'], category: '도자기 및 깨지는 생활용품', type: '일반쓰레기', material: '내열유리 / 도자기', emoji: '🥂',
+        prep: '신문지로 여러 겹 감싸고 위험 표기를 합니다.',
+        steps: ['종량제 봉투나 지자체 불연성 쓰레기 마대에 배출합니다.'],
+        caution: '유리병 수거함에 버리지 마세요.',
+        conditionGuide: {
+          normal: '유리컵·도자기 등은 일반 유리병과 재질이 다르므로 지자체 기준에 따라 종량제 봉투 또는 불연성 마대에 배출합니다.',
+          polluted: '음식물이나 물기가 묻은 경우 물기를 제거한 뒤 배출합니다.',
+          severelyPolluted: '기름·오염이 묻은 경우에도 재활용 유리병이 아니므로 안전하게 담아 지자체 기준에 따라 배출합니다.',
+          damaged: '깨지거나 금이 간 유리컵·도자기·거울은 날카로운 조각으로 다치지 않도록 신문지나 두꺼운 종이로 감싸 표시한 뒤 배출합니다.',
+          nonRecyclableAlt: '유리병 수거함 배출이 불가하므로 종량제 봉투(소량) 또는 지자체 불연성 쓰레기 마대 등 지정 방식으로 배출합니다.'
+        }
+      },
+
+      {
+        id: 'daily_general', name: '휴지·물티슈·마스크·칫솔·치약 튜브·랩', keywords: ['휴지', '물티슈', '마스크', '칫솔', '치약', '치약튜브', '기저귀', '고무장갑', '랩', '영수증', '코팅종이', '아이스팩', '화장품용기', '인형', '우산'], category: '생활용품 및 일반쓰레기', type: '일반쓰레기', material: '복합 재질', emoji: '🧻',
+        prep: '내용물을 비우거나 물기를 제거합니다.',
+        steps: ['일반쓰레기(종량제 봉투)에 배출합니다.'],
+        caution: '젤형 아이스팩은 하수구에 버리지 말고 통째로 배출하며, 지자체별 전용 수거함 여부를 확인하세요.',
+        conditionGuide: {
+          normal: '일반쓰레기(종량제 봉투)에 담아 배출합니다.',
+          polluted: '오물·물기·내용물 잔여가 있는 경우 물기를 제거하거나 내용물을 비운 뒤 일반쓰레기로 배출합니다.',
+          severelyPolluted: '심하게 오염되었거나 악취·위생 문제가 있는 경우 봉투에 잘 담아 일반쓰레기(종량제 봉투)로 배출합니다.',
+          damaged: '찢어지거나 낡고 파손된 생활용품도 재활용이 어려운 복합·오염 품목이면 일반쓰레기로 배출합니다.',
+          nonRecyclableAlt: '재활용이 어려운 생활폐기물은 종량제 봉투로 배출하되, 지자체별 별도 수거 품목(폐의약품·아이스팩 등)은 해당 지침을 확인하세요.'
+        }
+      },
+
+      {
+        id: 'medicine', name: '폐의약품·폐페인트', keywords: ['약', '폐의약품', '유통기한 지난 약', '페인트', '폐페인트'], category: '의약품 및 생활 유해 폐기물', type: '별도 수거', material: '화학 / 의약품', emoji: '💊',
+        prep: '약 포장재를 정리합니다.',
+        steps: ['폐의약품은 약국·보건소·주민센터 수거함에, 폐페인트는 지자체 안내에 따라 배출합니다.'],
+        caution: '하수구나 변기에 버리지 마세요.',
+        conditionGuide: {
+          normal: '폐의약품은 지정 수거함에, 폐페인트는 지자체 안내에 따라 배출합니다.',
+          polluted: '약통·용기 겉면에 이물질이 묻은 경우 닦아내되 내용물이 새지 않도록 보관해 배출합니다.',
+          severelyPolluted: '변질·오염된 약품이나 굳지 않은 액상 폐페인트는 일반쓰레기·하수구에 버리지 말고 지정 수거처 또는 지자체 지침을 확인합니다.',
+          damaged: '포장이 찢어지거나 용기가 손상되어 내용물이 샐 수 있는 경우 밀봉 용기에 담아 안전하게 지정 수거함에 배출합니다.',
+          nonRecyclableAlt: '환경·건강 유해 우려가 있으므로 지자체·약국·보건소 등 공식 수거 경로를 이용해 주세요.'
+        }
+      },
+
+      {
+        id: 'cooking_oil', name: '폐식용유', keywords: ['폐식용유', '식용유', '기름'], category: '폐식용유 및 기타 액체류', type: '별도 수거', material: '유지류', emoji: '🛢️',
+        prep: '이물질을 걸러냅니다.',
+        steps: ['폐식용유 전용 수거함에 배출합니다.'],
+        caution: '하수구에 버리지 말고, 소량은 신문지·키친타월에 흡수시켜 일반쓰레기로 버리세요.',
+        conditionGuide: {
+          normal: '이물질을 걸러낸 뒤 폐식용유 전용 수거함에 배출합니다.',
+          polluted: '튀김 찌꺼기나 이물질이 섞인 경우 체나 거름망으로 걸러낸 뒤 배출합니다.',
+          severelyPolluted: '찌꺼기가 많거나 산패·오염이 심해 전용 수거함 이용이 어려운 경우 지자체 기준을 확인하고 소량은 흡수재로 처리합니다.',
+          damaged: '용기가 새거나 찌그러진 경우 다른 용기에 옮겨 담아 새지 않도록 밀봉해 배출합니다.',
+          nonRecyclableAlt: '하수구 배출은 절대 피하고, 지자체 전용 수거함이 없거나 소량인 경우 흡수시킨 뒤 종량제 봉투에 배출하는 등 지자체 기준을 확인하세요.'
+        }
+      },
+
+      {
+        id: 'reuse_items', name: '상태 좋은 의류·가구·생활용품', keywords: ['재사용', '기부', '나눔', '중고'], category: '재사용 및 기부 가능 품목', type: '재사용/기부', material: '다양', emoji: '🤝',
+        prep: '깨끗이 닦고 작동 여부를 확인합니다.',
+        steps: ['기부 단체나 중고 나눔을 통해 재사용합니다.'],
+        caution: '재사용이 가능한 물건은 폐기 대신 나눔을 먼저 고려해 보세요.',
+        conditionGuide: {
+          normal: '깨끗이 정리하고 정상 작동하는 물품은 기부·나눔·중고 거래 등으로 재사용합니다.',
+          polluted: '가벼운 먼지나 생활 때가 묻은 경우 깨끗이 닦거나 세탁한 뒤 재사용 여부를 판단합니다.',
+          severelyPolluted: '세탁·세척으로도 지워지지 않는 오염이나 악취가 남은 경우 기부·나눔 대신 폐기물로 구분합니다.',
+          damaged: '파손·고장·찢어짐이 심해 안전한 재사용이 어려운 경우 무리하게 나눔하지 말고 해당 품목의 폐기·별도 수거 기준에 따라 배출합니다.',
+          nonRecyclableAlt: '재사용이 불가능한 상태가 된 경우 일반쓰레기, 재활용품, 대형폐기물 등 해당 물품의 배출 기준에 따라 처리합니다.'
+        }
+      }
+    ];
+
+    // ---------- 5. OX 퀴즈 및 4지선다 10문제 퀴즈 ----------
+    const OX_QUIZ = [
+      { q: '피자 박스에 기름이 심하게 묻어 있어도 모두 종이류로 버려야 한다.', answer: 'X', desc: '기름에 오염된 부분은 일반쓰레기로 버리고, 깨끗한 부분만 종이류로 분리배출합니다.' },
+      { q: '투명 페트병은 라벨을 떼고 내용물을 비운 뒤 별도 배출해야 한다.', answer: 'O', desc: '투명 페트병은 고품질 재활용을 위해 라벨 제거 및 세척 후 별도로 배출합니다.' },
+      { q: '젤형 아이스팩은 잘라서 내용물을 싱크대에 흘려보내고 비닐만 버린다.', answer: 'X', desc: '젤형 아이스팩은 하수구에 버리지 말고 통째로 종량제 봉투에 배출해야 합니다.' }
+    ];
+
+    const QUIZ_QUESTIONS = [
+      { item: '바나나 껍질', emoji: '🍌', condition: '신선한 바나나 껍질 기준', options: ['음식물 쓰레기', '일반쓰레기 (종량제)', '비닐류', '플라스틱'], answer: 0, explain: '부드러운 바나나 껍질은 음식물 쓰레기입니다.', tip: '지자체별 기준이 다를 수 있으니 확인하세요.' },
+      { item: '달걀 껍데기', emoji: '🥚', condition: '깨진 달걀 껍데기 기준', options: ['음식물 쓰레기', '일반쓰레기 (종량제)', '유리류', '별도 수거'], answer: 1, explain: '석회질이 많아 분쇄기 손상 우려가 있으므로 일반쓰레기입니다.', tip: '음식물 쓰레기와 헷갈리지 않도록 주의하세요.' },
+      { item: '치킨 뼈', emoji: '🍗', condition: '살을 발라낸 뼈 기준', options: ['음식물 쓰레기', '일반쓰레기 (종량제)', '플라스틱', '캔 및 고철'], answer: 1, explain: '딱딱한 동물 뼈는 일반쓰레기(종량제 봉투)에 버립니다.', tip: '생선 가시와 소·돼지 뼈도 일반쓰레기입니다.' },
+      { item: '양파 껍질', emoji: '🧅', condition: '마른 겉껍질 기준', options: ['음식물 쓰레기', '일반쓰레기 (종량제)', '종이류', '비닐류'], answer: 1, explain: '질긴 마른 껍질은 사료·퇴비화에 적합하지 않아 일반쓰레기입니다.', tip: '지자체별 세부 기준을 확인하세요.' },
+      { item: '귤 껍질', emoji: '🍊', condition: '일반 생귤 껍질 기준', options: ['음식물 쓰레기', '일반쓰레기 (종량제)', '비닐류', '플라스틱'], answer: 0, explain: '일반 생귤 껍질은 음식물 쓰레기로 배출합니다.', tip: '바짝 말린 껍질은 일반쓰레기로 분류되는 경우가 많습니다.' },
+      { item: '깨진 유리컵', emoji: '🥂', condition: '가정에서 깨진 유리컵', options: ['유리병 수거함', '일반쓰레기 / 불연성 마대', '플라스틱', '캔 및 고철'], answer: 1, explain: '유리컵은 유리병과 재질이 달라 재활용이 어렵습니다. 감싸서 일반쓰레기나 불연성 마대에 버립니다.', tip: '다치지 않도록 신문지 등으로 감싸주세요.' },
+      { item: '코팅된 종이컵', emoji: '🥤', condition: '내용물을 헹군 상태', options: ['일반쓰레기 (종량제)', '플라스틱', '종이컵 별도 분리배출', '비닐류'], answer: 2, explain: '내부 코팅 때문에 일반 종이와 구분해 따로 모아 배출합니다.', tip: '오염이 지워지지 않으면 일반쓰레기로 배출합니다.' },
+      { item: '오염된 플라스틱 용기', emoji: '🥡', condition: '양념이 씻어도 지워지지 않는 상태', options: ['플라스틱', '일반쓰레기 (종량제)', '비닐류', '음식물 쓰레기'], answer: 1, explain: '세척 후에도 오염이 남은 플라스틱은 일반쓰레기로 버립니다.', tip: '깨끗이 씻긴 용기만 플라스틱으로 배출하세요.' },
+      { item: '아이스팩 (젤형)', emoji: '🧊', condition: '고흡수성수지 젤 타입', options: ['비닐류 (물만 버리고)', '일반쓰레기 (통째로)', '플라스틱', '캔 및 고철'], answer: 1, explain: '젤형 아이스팩은 통째로 일반쓰레기(종량제 봉투)에 버립니다.', tip: '절대 하수구에 흘려보내지 마세요.' },
+      { item: '사용한 건전지', emoji: '🔋', condition: '가정용 폐건전지', options: ['일반쓰레기 (종량제)', '캔 및 고철', '폐건전지 전용 수거함', '플라스틱'], answer: 2, explain: '유해물질이 포함되어 있어 폐건전지 전용 수거함에 별도 배출합니다.', tip: '일반쓰레기에 섞어 버리지 마세요.' }
+    ];
+
+    // ---------- 6. 상태 관리 및 호환성 있는 localStorage 저장 ----------
+    const STORAGE_KEY = 'allbaro_user_state_v2';
+    const LEGACY_KEYS = ['allbaro_user_state_v1'];
+
+    function createDefaultState() {
+      return {
+        initialized: false,
+        username: '',
+        points: 0,
+        ownedCharacters: ['plastic_bottle'],
+        selectedCharacter: 'plastic_bottle',
+        ownedAccessories: [],
+        equippedAccessories: {
+          hat: null,
+          headband: null,
+          glasses: null,
+          necklace: null,
+          hoodie: null,
+          bag: null
+        },
+        totalCorrect: 0,
+        rewardedQuizQuestions: [],
+        bonus5StreakGiven: false,
+        bonusAllCorrectGiven: false,
+        bonusFirstCompleteGiven: false,
+        history: []
+      };
+    }
+
+    let state = createDefaultState();
+
+    function loadState() {
+      const base = createDefaultState();
+      try {
+        let raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          for (const legacyKey of LEGACY_KEYS) {
+            const legacyRaw = localStorage.getItem(legacyKey);
+            if (legacyRaw) {
+              raw = legacyRaw;
+              break;
+            }
+          }
+        }
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            const mergedOwnedChars = Array.isArray(parsed.ownedCharacters) && parsed.ownedCharacters.length > 0
+              ? Array.from(new Set(['plastic_bottle', ...parsed.ownedCharacters.filter(id => CHARACTERS.some(c => c.id === id))]))
+              : ['plastic_bottle'];
+
+            const validSelectedChar = CHARACTERS.some(c => c.id === parsed.selectedCharacter)
+              ? parsed.selectedCharacter
+              : 'plastic_bottle';
+
+            const mergedOwnedAcc = Array.isArray(parsed.ownedAccessories)
+              ? Array.from(new Set(parsed.ownedAccessories.filter(id => ACCESSORIES.some(a => a.id === id))))
+              : [];
+
+            const eq = { ...base.equippedAccessories, ...(parsed.equippedAccessories || {}) };
+            for (const slot of Object.keys(eq)) {
+              if (eq[slot] && !mergedOwnedAcc.includes(eq[slot])) {
+                eq[slot] = null;
+              }
+            }
+
+            const cleanName = typeof parsed.username === 'string' ? parsed.username.trim() : '';
+            const isInit = Boolean(parsed.initialized && cleanName.length > 0);
+
+            state = {
+              ...base,
+              ...parsed,
+              username: cleanName,
+              initialized: isInit,
+              points: Number.isFinite(Number(parsed.points)) ? Math.max(0, Number(parsed.points)) : 0,
+              ownedCharacters: mergedOwnedChars,
+              selectedCharacter: mergedOwnedChars.includes(validSelectedChar) ? validSelectedChar : 'plastic_bottle',
+              ownedAccessories: mergedOwnedAcc,
+              equippedAccessories: eq,
+              totalCorrect: Number.isFinite(Number(parsed.totalCorrect)) ? Math.max(0, Number(parsed.totalCorrect)) : 0,
+              rewardedQuizQuestions: Array.isArray(parsed.rewardedQuizQuestions) ? parsed.rewardedQuizQuestions : [],
+              history: Array.isArray(parsed.history) ? parsed.history : []
+            };
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('State load fallback:', e);
+      }
+      state = base;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('State save error:', e);
+      }
+    }
+
+    // ---------- 7. 캐릭터 + 장신구 합성 렌더링 ----------
+    function getCharById(id) {
+      return CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
+    }
+
+    function getAccById(id) {
+      return ACCESSORIES.find(a => a.id === id) || null;
+    }
+
+    function renderCompositeCharacterHtml(charId, equippedMap = state.equippedAccessories) {
+      const char = getCharById(charId);
+      const layers = Object.values(equippedMap || {})
+        .map(accId => getAccById(accId))
+        .filter(Boolean)
+        .map(acc => `<div class="acc-layer" style="${acc.stylePos}">${acc.svg}</div>`)
+        .join('');
+
+      return `
+        <div class="char-composite w-full h-full">
+          ${char.svg}
+          ${layers}
+        </div>
+      `;
+    }
+
+    // ---------- 8. 온보딩 및 화면 전환 ----------
+    function setupOnboarding() {
+      document.getElementById('onboarding-char-preview').innerHTML = renderCompositeCharacterHtml('plastic_bottle', {});
+      const screen = document.getElementById('onboarding-screen');
+      if (!state.initialized || !state.username) {
+        screen.classList.remove('hidden');
+        document.getElementById('onboarding-name').focus();
+      } else {
+        screen.classList.add('hidden');
+      }
+    }
+
+    function handleOnboardingSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('onboarding-name');
+      const name = input.value.trim();
+      if (!name) {
+        showToast('이름을 입력해 주세요.', 'error');
+        return;
+      }
+      state.username = name;
+      state.initialized = true;
+      if (!state.ownedCharacters.includes('plastic_bottle')) {
+        state.ownedCharacters.unshift('plastic_bottle');
+      }
+      state.selectedCharacter = 'plastic_bottle';
+      saveState();
+      document.getElementById('onboarding-screen').classList.add('hidden');
+      updateGlobalUI();
+      navigateTo('home');
+      showToast(`${name}님, 기본 페트병 캐릭터 '페티'가 지급되었습니다! 🎉`);
+    }
+
+    function navigateTo(viewName, subTab = null) {
+      const views = ['home', 'search', 'tips', 'quiz', 'shop', 'profile'];
+      for (const v of views) {
+        const el = document.getElementById(`view-${v}`);
+        if (el) {
+          if (v === viewName) el.classList.remove('hidden');
+          else el.classList.add('hidden');
+        }
+      }
+
+      if (viewName === 'home') {
+        updateGlobalUI();
+      } else if (viewName === 'tips') {
+        renderOxQuiz();
+      } else if (viewName === 'quiz') {
+        resetQuizPanels();
+      } else if (viewName === 'shop') {
+        renderShop();
+        renderAccessoryShop();
+        renderHistory();
+        switchShopTab(subTab || 'characters');
+      } else if (viewName === 'profile') {
+        renderProfile();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateGlobalUI() {
+      const activeChar = getCharById(state.selectedCharacter);
+      const displayName = state.username || '사용자';
+
+      document.getElementById('header-points').textContent = `${state.points.toLocaleString()}P`;
+      document.getElementById('header-username').textContent = displayName;
+      document.getElementById('header-char-mini').innerHTML = renderCompositeCharacterHtml(activeChar.id);
+
+      document.getElementById('home-greeting-name').textContent = displayName;
+      document.getElementById('home-char-preview').innerHTML = renderCompositeCharacterHtml(activeChar.id);
+      document.getElementById('home-char-name').textContent = activeChar.name;
+
+      const shopPts = document.getElementById('shop-points-display');
+      if (shopPts) shopPts.textContent = `${state.points.toLocaleString()}P`;
+    }
+
+    function addPointHistory(text, amount) {
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      state.history.unshift({ id: Date.now() + Math.random(), text, amount, date: dateStr });
+      if (state.history.length > 60) state.history.pop();
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-gray-800' : 'bg-brand-700';
+      el.className = `${bg} text-white px-4 py-3 rounded-2xl shadow-lg text-sm font-bold text-center transition-all duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(10px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function triggerPointFloat(text) {
+      const layer = document.getElementById('point-float-layer');
+      const el = document.createElement('div');
+      el.className = 'animate-point-float fixed top-20 left-1/2 text-amber-500 font-extrabold text-2xl drop-shadow-md';
+      el.textContent = text;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 1250);
+    }
+
+    // ---------- 9. 18개 카테고리 및 지능형 검색 ----------
+    let currentActiveCategory = null;
+    let currentFoodSubCategory = null;
+    let currentSearchItems = [];
+    let currentSearchQuery = '';
+    let currentSearchTitle = '';
+    let isFoodBroadSearchMode = false;
+
+    function normalizeText(str) {
+      return (str || '').toLowerCase().replace(/[^가-힣a-z0-9]/g, '');
+    }
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function highlightText(text, query) {
+      const clean = (query || '').trim();
+      if (!clean) return text;
+      const re = new RegExp(`(${escapeRegex(clean)})`, 'gi');
+      return text.replace(re, '<mark class="bg-yellow-200 text-gray-900 rounded px-0.5">$1</mark>');
+    }
+
+    function getSimilarity(a, b) {
+      const na = normalizeText(a);
+      const nb = normalizeText(b);
+      if (!na || !nb) return 0;
+      if (nb.includes(na) || na.includes(nb)) return 0.85;
+      let match = 0;
+      for (const ch of na) {
+        if (nb.includes(ch)) match++;
+      }
+      return match / Math.max(na.length, nb.length);
+    }
+
+    function renderCategories() {
+      const grid = document.getElementById('category-grid');
+      grid.innerHTML = CATEGORIES.map(cat => `
+        <button type="button" onclick="openCategory('${cat.id}')" class="flex flex-col items-center justify-center p-3.5 sm:p-4 rounded-2xl border ${cat.color} hover:shadow-md hover:-translate-y-0.5 transition text-center min-h-[92px]">
+          <span class="text-2xl sm:text-3xl mb-1.5">${cat.icon}</span>
+          <span class="text-[11px] sm:text-xs font-extrabold leading-tight break-keep">${cat.name}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderFoodSubCategoryPanel(showPanel, itemsPool = []) {
+      const panel = document.getElementById('food-subcat-panel');
+      const pillsEl = document.getElementById('food-subcat-pills');
+      const resetBtn = document.getElementById('reset-food-subcat-btn');
+
+      if (!showPanel) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      if (currentFoodSubCategory) resetBtn.classList.remove('hidden');
+      else resetBtn.classList.add('hidden');
+
+      const availableSubs = FOOD_SUBCATEGORIES.filter(sub =>
+        itemsPool.length === 0 || itemsPool.some(it => it.subCategory === sub)
+      );
+
+      pillsEl.innerHTML = availableSubs.map(sub => {
+        const count = (itemsPool.length > 0 ? itemsPool : WASTE_DB.filter(it => it.category === '음식물 쓰레기'))
+          .filter(it => it.subCategory === sub).length;
+        const active = currentFoodSubCategory === sub;
+        return `
+          <button
+            type="button"
+            onclick="selectFoodSubCategory('${sub}')"
+            class="px-3 py-1.5 rounded-full text-xs font-extrabold border transition ${
+              active
+                ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                : 'bg-white text-amber-950 border-amber-200 hover:bg-amber-100'
+            }"
+          >
+            ${sub} (${count})
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectFoodSubCategory(subCat) {
+      currentFoodSubCategory = subCat;
+      const basePool = currentActiveCategory === '음식물 쓰레기'
+        ? WASTE_DB.filter(it => it.category === '음식물 쓰레기')
+        : currentSearchItems;
+
+      const filtered = subCat
+        ? basePool.filter(it => it.subCategory === subCat)
+        : basePool;
+
+      renderFoodSubCategoryPanel(true, basePool);
+      renderSearchItemsList(
+        subCat ? `${currentSearchTitle} · ${subCat}` : currentSearchTitle,
+        filtered,
+        currentSearchQuery,
+        true
+      );
+    }
+
+    function openCategory(catId) {
+      currentActiveCategory = catId;
+      currentFoodSubCategory = null;
+      const results = WASTE_DB.filter(item => item.category === catId);
+      document.getElementById('inline-search-input').value = '';
+      document.getElementById('clear-cat-filter-btn').classList.add('hidden');
+      showSearchView(`카테고리: ${catId}`, results, '', {
+        isFood: catId === '음식물 쓰레기',
+        groupBySubCat: catId === '음식물 쓰레기'
+      });
+    }
+
+    function quickSearch(keyword) {
+      document.getElementById('search-input').value = keyword;
+      currentActiveCategory = null;
+      performSearch(keyword);
+    }
+
+    function handleInlineSearch(e) {
+      e.preventDefault();
+      const q = document.getElementById('inline-search-input').value.trim();
+      if (!q) {
+        if (currentActiveCategory) openCategory(currentActiveCategory);
+        return;
+      }
+      performSearch(q, currentActiveCategory);
+    }
+
+    function performSearch(query, scopeCategory = null) {
+      const rawQ = (query || '').trim();
+      const normQ = normalizeText(rawQ);
+      if (!normQ) {
+        showToast('검색할 물건 이름을 입력해 주세요.', 'info');
+        return;
+      }
+
+      currentFoodSubCategory = null;
+      const isBroadFoodQuery = !scopeCategory && FOOD_SEARCH_TRIGGER_TERMS.includes(normQ);
+
+      const pool = scopeCategory
+        ? WASTE_DB.filter(item => item.category === scopeCategory)
+        : WASTE_DB;
+
+      const scored = [];
+
+      for (const item of pool) {
+        const normName = normalizeText(item.name);
+        const normCat = normalizeText(item.category);
+        const normSubCat = normalizeText(item.subCategory || '');
+        const normKeywords = item.keywords.map(k => normalizeText(k));
+        let score = 0;
+
+        if (normName === normQ || normKeywords.includes(normQ)) score = 100;
+        else if (normName.includes(normQ)) score = 80;
+        else if (normSubCat.includes(normQ) || normQ.includes(normSubCat)) score = 72;
+        else if (normKeywords.some(k => k.includes(normQ) || normQ.includes(k))) score = 60;
+        else if (isBroadFoodQuery && item.category === '음식물 쓰레기') score = 50;
+        else if (normCat.includes(normQ)) score = 40;
+
+        if (score > 0) scored.push({ item, score });
+      }
+
+      scored.sort((a, b) => b.score - a.score);
+      const results = scored.map(s => s.item);
+
+      document.getElementById('inline-search-input').value = rawQ;
+      const clearBtn = document.getElementById('clear-cat-filter-btn');
+      if (scopeCategory) clearBtn.classList.remove('hidden');
+      else clearBtn.classList.add('hidden');
+
+      const title = scopeCategory ? `${scopeCategory} 내 '${rawQ}' 검색` : `'${rawQ}' 검색 결과`;
+      const showFoodPanel = isBroadFoodQuery || results.some(it => it.category === '음식물 쓰레기');
+      const shouldGroup = isBroadFoodQuery || results.filter(it => it.category === '음식물 쓰레기').length >= 4;
+
+      showSearchView(title, results, rawQ, {
+        isFood: showFoodPanel,
+        groupBySubCat: shouldGroup
+      });
+    }
+
+    function renderSingleWasteCard(item, originalQuery = '') {
+      const badgeStyle =
+        item.type === '재활용품'
+          ? 'bg-brand-100 text-brand-800 border-brand-200'
+          : item.type === '음식물 쓰레기'
+          ? 'bg-yellow-100 text-yellow-800 border-yellow-200'
+          : item.type === '별도 수거' || item.type === '재사용/기부'
+          ? 'bg-amber-100 text-amber-800 border-amber-200'
+          : 'bg-rose-100 text-rose-800 border-rose-200';
+      const badgeIcon = item.type === '재활용품' ? '♻️' : item.type === '음식물 쓰레기' ? '🍌' : item.type === '별도 수거' ? '🔋' : item.type === '재사용/기부' ? '🤝' : '🗑️';
+
+      return `
+        <article class="bg-white rounded-3xl p-5 sm:p-6 border border-brand-100 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center text-3xl shrink-0">${item.emoji}</div>
+              <div>
+                <h3 class="text-xl font-extrabold text-gray-900">${highlightText(item.name, originalQuery)}</h3>
+                <div class="text-xs text-gray-500 mt-0.5">
+                  카테고리: <strong>${item.category}</strong>${item.subCategory ? ` · 세부 분류: <strong class="text-amber-800">${item.subCategory}</strong>` : ''} · 재질: <strong>${item.material}</strong>
+                </div>
+              </div>
+            </div>
+            <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-extrabold border ${badgeStyle}">
+              <span>${badgeIcon}</span> ${item.type}
+            </span>
+          </div>
+
+          <div class="bg-brand-50/70 rounded-2xl p-3.5 text-xs sm:text-sm text-gray-800">
+            <strong class="text-brand-800">🧼 배출 전 준비 과정:</strong> ${item.prep}
+          </div>
+
+          <div>
+            <h4 class="text-sm font-extrabold text-gray-900 mb-2.5">분리배출 방법</h4>
+            <ol class="space-y-2">
+              ${item.steps.map((step, idx) => `
+                <li class="flex items-start gap-2.5 text-sm text-gray-700">
+                  <span class="w-5 h-5 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                  <span>${step}</span>
+                </li>
+              `).join('')}
+            </ol>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs sm:text-sm text-amber-900">
+            <strong class="font-extrabold">⚠️ 주의사항:</strong> ${item.caution}
+          </div>
+
+          ${item.conditionGuide ? `
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+              <h4 class="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                <span>📋</span> 상태별 배출 방법
+              </h4>
+              <div class="grid grid-cols-1 gap-2 text-xs sm:text-sm">
+                <div class="bg-white rounded-xl p-3 border border-brand-100">
+                  <span class="font-extrabold text-brand-700">✅ 일반적인 상태:</span>
+                  <span class="text-gray-700">${item.conditionGuide.normal}</span>
+                </div>
+                <div class="bg-white rounded-xl p-3 border border-sky-100">
+                  <span class="font-extrabold text-sky-700">💧 오염된 경우:</span>
+                  <span class="text-gray-700">${item.conditionGuide.polluted}</span>
+                </div>
+                <div class="bg-white rounded-xl p-3 border border-amber-200">
+                  <span class="font-extrabold text-amber-800">⚠️ 심하게 오염된 경우:</span>
+                  <span class="text-gray-700">${item.conditionGuide.severelyPolluted}</span>
+                </div>
+                <div class="bg-white rounded-xl p-3 border border-orange-200">
+                  <span class="font-extrabold text-orange-700">🔧 훼손된 경우:</span>
+                  <span class="text-gray-700">${item.conditionGuide.damaged}</span>
+                </div>
+                <div class="bg-white rounded-xl p-3 border border-rose-200">
+                  <span class="font-extrabold text-rose-700">🗑️ 재활용이 어려운 경우:</span>
+                  <span class="text-gray-700">${item.conditionGuide.nonRecyclableAlt}</span>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+        </article>
+      `;
+    }
+
+    function renderSearchItemsList(titleText, items, originalQuery = '', groupBySubCat = false) {
+      document.getElementById('search-title').textContent = titleText;
+      document.getElementById('search-count').textContent = `${items.length}건`;
+      const container = document.getElementById('search-results-container');
+
+      if (items.length === 0) {
+        const recs = WASTE_DB
+          .map(it => ({ it, sim: Math.max(getSimilarity(originalQuery, it.name), ...it.keywords.map(k => getSimilarity(originalQuery, k))) }))
+          .sort((a, b) => b.sim - a.sim)
+          .slice(0, 5)
+          .map(r => r.it);
+
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-gray-200 space-y-4">
+            <div class="text-5xl">🔍</div>
+            <h3 class="text-lg font-extrabold text-gray-900">검색 결과를 찾지 못했어요. 비슷한 품목을 검색해 보세요!</h3>
+            <p class="text-sm text-gray-500">추천 품목을 누르면 분리배출 방법을 바로 확인할 수 있어요.</p>
+            <div class="flex flex-wrap justify-center gap-2">
+              ${recs.map(r => `<button type="button" onclick="quickSearch('${r.name}')" class="px-3.5 py-2 rounded-full bg-brand-50 text-brand-700 text-xs font-bold border border-brand-200 hover:bg-brand-100 transition">${r.emoji} ${r.name}</button>`).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (groupBySubCat && !currentFoodSubCategory) {
+        const subGroups = FOOD_SUBCATEGORIES
+          .map(sub => ({ sub, list: items.filter(it => it.subCategory === sub) }))
+          .filter(g => g.list.length > 0);
+        const others = items.filter(it => !it.subCategory || !FOOD_SUBCATEGORIES.includes(it.subCategory));
+
+        const groupedHtml = subGroups.map(g => `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between bg-amber-50 border border-amber-200 px-4 py-2.5 rounded-2xl">
+              <h3 class="text-base font-extrabold text-amber-950">${g.sub}</h3>
+              <span class="text-xs font-bold text-amber-800 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">${g.list.length}개</span>
+            </div>
+            <div class="space-y-3">
+              ${g.list.map(it => renderSingleWasteCard(it, originalQuery)).join('')}
+            </div>
+          </div>
+        `).join('');
+
+        const othersHtml = others.length > 0
+          ? `<div class="space-y-3">${others.map(it => renderSingleWasteCard(it, originalQuery)).join('')}</div>`
+          : '';
+
+        container.innerHTML = groupedHtml + othersHtml;
+        return;
+      }
+
+      container.innerHTML = items.map(item => renderSingleWasteCard(item, originalQuery)).join('');
+    }
+
+    function showSearchView(titleText, items, originalQuery = '', opts = {}) {
+      currentSearchItems = items;
+      currentSearchQuery = originalQuery;
+      currentSearchTitle = titleText;
+      isFoodBroadSearchMode = Boolean(opts.isFood);
+
+      navigateTo('search');
+      renderFoodSubCategoryPanel(isFoodBroadSearchMode, items);
+      renderSearchItemsList(titleText, items, originalQuery, Boolean(opts.groupBySubCat));
+    }
+
+    // ---------- 10. OX 상식 퀴즈 ----------
+    function renderOxQuiz() {
+      const list = document.getElementById('ox-quiz-list');
+      list.innerHTML = OX_QUIZ.map((item, idx) => `
+        <div class="p-4 rounded-2xl bg-brand-50/60 border border-brand-100 space-y-3">
+          <p class="text-sm font-bold text-gray-900">Q${idx + 1}. ${item.q}</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="checkOxAnswer(${idx}, 'O')" class="flex-1 py-2.5 rounded-xl bg-white hover:bg-brand-100 border border-brand-200 font-extrabold text-brand-700 text-base transition">O</button>
+            <button type="button" onclick="checkOxAnswer(${idx}, 'X')" class="flex-1 py-2.5 rounded-xl bg-white hover:bg-rose-100 border border-rose-200 font-extrabold text-rose-600 text-base transition">X</button>
+          </div>
+          <div id="ox-result-${idx}" class="hidden text-xs sm:text-sm p-3 rounded-xl"></div>
+        </div>
+      `).join('');
+    }
+
+    function checkOxAnswer(idx, choice) {
+      const item = OX_QUIZ[idx];
+      const box = document.getElementById(`ox-result-${idx}`);
+      const isCorrect = choice === item.answer;
+      box.className = `text-xs sm:text-sm p-3 rounded-xl font-medium ${isCorrect ? 'bg-brand-100 text-brand-900' : 'bg-rose-100 text-rose-900'}`;
+      box.innerHTML = `<strong>${isCorrect ? '정답입니다! ⭕' : '아쉬워요! ❌'}</strong> (정답: ${item.answer})<br/>${item.desc}`;
+      box.classList.remove('hidden');
+    }
+
+    // ---------- 11. 4지선다 10문제 퀴즈 ----------
+    let quizIdx = 0;
+    let quizSelectedOpt = null;
+    let quizScoreCount = 0;
+    let quizStreak = 0;
+    let quizEarnedThisRun = 0;
+    let quizBonusNotes = [];
+
+    function resetQuizPanels() {
+      document.getElementById('quiz-start-panel').classList.remove('hidden');
+      document.getElementById('quiz-play-panel').classList.add('hidden');
+      document.getElementById('quiz-result-panel').classList.add('hidden');
+    }
+
+    function startQuiz() {
+      quizIdx = 0;
+      quizSelectedOpt = null;
+      quizScoreCount = 0;
+      quizStreak = 0;
+      quizEarnedThisRun = 0;
+      quizBonusNotes = [];
+      document.getElementById('quiz-start-panel').classList.add('hidden');
+      document.getElementById('quiz-result-panel').classList.add('hidden');
+      document.getElementById('quiz-play-panel').classList.remove('hidden');
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const q = QUIZ_QUESTIONS[quizIdx];
+      quizSelectedOpt = null;
+      document.getElementById('quiz-progress-text').textContent = `문제 ${quizIdx + 1} / ${QUIZ_QUESTIONS.length}`;
+      document.getElementById('quiz-progress-bar').style.width = `${((quizIdx + 1) / QUIZ_QUESTIONS.length) * 100}%`;
+      document.getElementById('quiz-streak-badge').textContent = `연속 정답: ${quizStreak}`;
+      document.getElementById('quiz-item-emoji').textContent = q.emoji;
+      document.getElementById('quiz-item-name').textContent = q.item;
+      document.getElementById('quiz-item-cond').textContent = q.condition ? `※ 조건: ${q.condition}` : '';
+
+      const optionsEl = document.getElementById('quiz-options');
+      optionsEl.innerHTML = q.options.map((opt, idx) => `
+        <button
+          type="button"
+          onclick="selectQuizOption(${idx})"
+          id="quiz-opt-${idx}"
+          class="p-4 rounded-2xl border-2 border-gray-200 bg-white hover:border-brand-400 text-left text-sm font-bold text-gray-800 transition"
+        >
+          ${idx + 1}. ${opt}
+        </button>
+      `).join('');
+
+      const submitBtn = document.getElementById('quiz-submit-btn');
+      submitBtn.classList.remove('hidden');
+      submitBtn.disabled = true;
+      document.getElementById('quiz-next-btn').classList.add('hidden');
+      document.getElementById('quiz-feedback-box').classList.add('hidden');
+    }
+
+    function selectQuizOption(idx) {
+      if (!document.getElementById('quiz-next-btn').classList.contains('hidden')) return;
+      quizSelectedOpt = idx;
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`quiz-opt-${i}`);
+        if (i === idx) {
+          btn.className = 'p-4 rounded-2xl border-2 border-brand-600 bg-brand-50 text-left text-sm font-extrabold text-brand-800 transition';
+        } else {
+          btn.className = 'p-4 rounded-2xl border-2 border-gray-200 bg-white hover:border-brand-400 text-left text-sm font-bold text-gray-800 transition';
+        }
+      }
+      document.getElementById('quiz-submit-btn').disabled = false;
+    }
+
+    function submitQuizAnswer() {
+      if (quizSelectedOpt === null) return;
+      const q = QUIZ_QUESTIONS[quizIdx];
+      const isCorrect = quizSelectedOpt === q.answer;
+      const fb = document.getElementById('quiz-feedback-box');
+
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`quiz-opt-${i}`);
+        btn.disabled = true;
+        if (i === q.answer) {
+          btn.className = 'p-4 rounded-2xl border-2 border-brand-600 bg-brand-100 text-left text-sm font-extrabold text-brand-900';
+        } else if (i === quizSelectedOpt && !isCorrect) {
+          btn.className = 'p-4 rounded-2xl border-2 border-rose-500 bg-rose-100 text-left text-sm font-extrabold text-rose-900';
+        }
+      }
+
+      if (isCorrect) {
+        quizScoreCount++;
+        quizStreak++;
+        state.totalCorrect++;
+
+        if (!state.rewardedQuizQuestions.includes(quizIdx)) {
+          state.rewardedQuizQuestions.push(quizIdx);
+          state.points += 10;
+          quizEarnedThisRun += 10;
+          addPointHistory(`퀴즈 정답 (${q.item})`, 10);
+          triggerPointFloat('+10P');
+        }
+        if (quizStreak === 5 && !state.bonus5StreakGiven) {
+          state.bonus5StreakGiven = true;
+          state.points += 20;
+          quizEarnedThisRun += 20;
+          addPointHistory('퀴즈 5문제 연속 정답 보너스', 20);
+          quizBonusNotes.push('🔥 5문제 연속 정답 보너스 +20P 지급!');
+          showToast('5문제 연속 정답 보너스 +20P! 🔥');
+        }
+
+        fb.className = 'rounded-2xl p-4 text-sm space-y-1.5 border bg-brand-50 border-brand-200 text-brand-900';
+        fb.innerHTML = `<div class="font-extrabold text-base">🎉 정답입니다!</div><p>${q.explain}</p><p class="text-xs opacity-90"><strong>💡 주의사항:</strong> ${q.tip}</p>`;
+      } else {
+        quizStreak = 0;
+        fb.className = 'rounded-2xl p-4 text-sm space-y-1.5 border bg-rose-50 border-rose-200 text-rose-900';
+        fb.innerHTML = `<div class="font-extrabold text-base">😢 아쉬워요! 오답입니다.</div><p><strong>정답:</strong> ${q.options[q.answer]}</p><p>${q.explain}</p><p class="text-xs opacity-90"><strong>💡 주의사항:</strong> ${q.tip}</p>`;
+      }
+
+      saveState();
+      updateGlobalUI();
+
+      document.getElementById('quiz-streak-badge').textContent = `연속 정답: ${quizStreak}`;
+      fb.classList.remove('hidden');
+      document.getElementById('quiz-submit-btn').classList.add('hidden');
+      const nextBtn = document.getElementById('quiz-next-btn');
+      nextBtn.textContent = quizIdx === QUIZ_QUESTIONS.length - 1 ? '결과 보기 →' : '다음 문제 →';
+      nextBtn.classList.remove('hidden');
+    }
+
+    function nextQuizQuestion() {
+      quizIdx++;
+      if (quizIdx < QUIZ_QUESTIONS.length) {
+        renderQuizQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    function finishQuiz() {
+      document.getElementById('quiz-play-panel').classList.add('hidden');
+      document.getElementById('quiz-result-panel').classList.remove('hidden');
+
+      if (!state.bonusFirstCompleteGiven) {
+        state.bonusFirstCompleteGiven = true;
+        state.points += 20;
+        quizEarnedThisRun += 20;
+        addPointHistory('최초 퀴즈 완료 보너스', 20);
+        quizBonusNotes.push('🎉 최초 퀴즈 완료 보너스 +20P 지급!');
+      }
+      if (quizScoreCount === QUIZ_QUESTIONS.length && !state.bonusAllCorrectGiven) {
+        state.bonusAllCorrectGiven = true;
+        state.points += 50;
+        quizEarnedThisRun += 50;
+        addPointHistory('퀴즈 10문제 만점 보너스', 50);
+        quizBonusNotes.push('👑 10문제 모두 정답 보너스 +50P 지급!');
+      }
+
+      saveState();
+      updateGlobalUI();
+
+      document.getElementById('quiz-result-summary').textContent = `총 ${QUIZ_QUESTIONS.length}문제 중 ${quizScoreCount}문제를 맞혔습니다.`;
+      document.getElementById('quiz-result-score').textContent = `${quizScoreCount * 10}점`;
+      document.getElementById('quiz-result-earned').textContent = `+${quizEarnedThisRun}P`;
+      document.getElementById('quiz-result-emoji').textContent = quizScoreCount >= 8 ? '🏆' : quizScoreCount >= 5 ? '🎉' : '💪';
+      document.getElementById('quiz-bonus-notes').innerHTML = quizBonusNotes.map(n => `<div class="text-brand-700 font-bold">${n}</div>`).join('');
+    }
+
+    // ---------- 12. 캐릭터 상점 / 장신구 상점 / 포인트 내역 ----------
+    function switchShopTab(tab) {
+      const tabs = ['characters', 'accessories', 'history'];
+      for (const t of tabs) {
+        const btn = document.getElementById(`tab-${t}-btn`);
+        const panel = document.getElementById(`shop-${t}-panel`);
+        if (t === tab) {
+          btn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-brand-600 text-white transition';
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-gray-600 hover:text-brand-700 transition';
+          panel.classList.add('hidden');
+        }
+      }
+    }
+
+    function renderShop() {
+      const grid = document.getElementById('character-shop-grid');
+      grid.innerHTML = CHARACTERS.map(char => {
+        const isOwned = state.ownedCharacters.includes(char.id);
+        const canAfford = state.points >= char.price;
+        const lackPoints = char.price - state.points;
+
+        let buttonHtml = '';
+        if (isOwned) {
+          buttonHtml = `<button type="button" disabled class="w-full py-2.5 rounded-xl bg-brand-50 text-brand-700 border border-brand-200 font-bold text-sm">보유 중</button>`;
+        } else if (canAfford) {
+          buttonHtml = `<button type="button" onclick="buyCharacter('${char.id}')" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition">구매하기</button>`;
+        } else {
+          buttonHtml = `<button type="button" disabled class="w-full py-2.5 rounded-xl bg-gray-100 text-gray-400 font-bold text-xs">포인트 부족 (${lackPoints.toLocaleString()}P 더 필요)</button>`;
+        }
+
+        return `
+          <div class="bg-white rounded-3xl p-5 border border-brand-100 shadow-sm flex flex-col items-center text-center">
+            <div class="w-28 h-28 bg-brand-50/70 rounded-full p-3 mb-3 border border-brand-100">
+              ${char.svg}
+            </div>
+            <h3 class="text-lg font-extrabold text-gray-900">${char.name}</h3>
+            <div class="text-xs font-semibold text-gray-500 mb-1">${char.subtitle}</div>
+            <p class="text-xs text-gray-500 mb-3 min-h-[32px]">${char.desc}</p>
+            <div class="text-base font-extrabold text-amber-600 mb-3">
+              ${char.price === 0 ? '무료 (기본 지급)' : `${char.price.toLocaleString()}P`}
+            </div>
+            ${buttonHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buyCharacter(charId) {
+      const char = getCharById(charId);
+      if (state.ownedCharacters.includes(charId)) {
+        showToast('이미 보유 중인 캐릭터입니다.', 'info');
+        return;
+      }
+      if (state.points < char.price) {
+        showToast(`포인트가 ${(char.price - state.points).toLocaleString()}P 부족합니다.`, 'error');
+        return;
+      }
+      state.points -= char.price;
+      state.ownedCharacters.push(charId);
+      addPointHistory(`캐릭터 구매 (${char.name})`, -char.price);
+      saveState();
+      updateGlobalUI();
+      renderShop();
+      renderHistory();
+      showToast(`${char.name} 캐릭터를 구매했습니다! 프로필에서 대표 캐릭터로 설정할 수 있어요.`);
+    }
+
+    function renderAccessoryShop() {
+      const grid = document.getElementById('accessory-shop-grid');
+      grid.innerHTML = ACCESSORIES.map(acc => {
+        const isOwned = state.ownedAccessories.includes(acc.id);
+        const canAfford = state.points >= acc.price;
+        const lackPoints = acc.price - state.points;
+        const slotLabel = ACCESSORY_SLOTS.find(s => s.key === acc.slot)?.label || acc.slot;
+
+        let btnHtml = '';
+        if (isOwned) {
+          btnHtml = `<button type="button" disabled class="w-full py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm">보유 중</button>`;
+        } else if (canAfford) {
+          btnHtml = `<button type="button" onclick="buyAccessory('${acc.id}')" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition">구매하기</button>`;
+        } else {
+          btnHtml = `<button type="button" disabled class="w-full py-2.5 rounded-xl bg-gray-100 text-gray-400 font-bold text-xs">포인트 부족 (${lackPoints.toLocaleString()}P 더 필요)</button>`;
+        }
+
+        return `
+          <div class="bg-white rounded-3xl p-5 border border-brand-100 shadow-sm flex flex-col items-center text-center">
+            <div class="w-24 h-24 bg-emerald-50/70 rounded-2xl p-3 mb-3 border border-emerald-100 flex items-center justify-center">
+              ${acc.svg}
+            </div>
+            <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full mb-1">${acc.icon} ${slotLabel}</span>
+            <h3 class="text-base font-extrabold text-gray-900">${acc.name}</h3>
+            <div class="text-base font-extrabold text-amber-600 my-2.5">${acc.price.toLocaleString()}P</div>
+            ${btnHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buyAccessory(accId) {
+      const acc = getAccById(accId);
+      if (!acc) return;
+      if (state.ownedAccessories.includes(acc.id)) {
+        showToast('이미 보유 중인 장신구입니다.', 'info');
+        return;
+      }
+      if (state.points < acc.price) {
+        showToast(`포인트가 ${(acc.price - state.points).toLocaleString()}P 부족합니다.`, 'error');
+        return;
+      }
+      state.points -= acc.price;
+      state.ownedAccessories.push(acc.id);
+      addPointHistory(`장신구 구매 (${acc.name})`, -acc.price);
+      saveState();
+      updateGlobalUI();
+      renderAccessoryShop();
+      renderHistory();
+      showToast(`${acc.name} 장신구를 구매했습니다! 프로필의 '캐릭터 꾸미기'에서 착용해 보세요.`);
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('point-history-list');
+      if (!state.history || state.history.length === 0) {
+        list.innerHTML = `<div class="py-10 text-center text-sm text-gray-400">아직 포인트 획득/사용 내역이 없습니다.<br/>분리배출 퀴즈를 풀고 포인트를 모아보세요!</div>`;
+        return;
+      }
+      list.innerHTML = state.history.map(h => `
+        <div class="py-3.5 flex items-center justify-between gap-2 text-sm">
+          <div>
+            <div class="font-bold text-gray-800">${h.text}</div>
+            <div class="text-xs text-gray-400">${h.date}</div>
+          </div>
+          <div class="font-extrabold ${h.amount >= 0 ? 'text-brand-600' : 'text-rose-500'}">
+            ${h.amount >= 0 ? '+' : ''}${h.amount.toLocaleString()}P
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ---------- 13. 프로필, 이름·대표캐릭터 편집, 캐릭터 꾸미기 ----------
+    let tempSelectedCharId = null;
+    let tempEquippedMap = null;
+
+    function renderProfile() {
+      const activeChar = getCharById(state.selectedCharacter);
+      const level = Math.floor(state.totalCorrect / 5) + 1;
+      const equippedNames = Object.values(state.equippedAccessories || {})
+        .map(id => getAccById(id)?.name)
+        .filter(Boolean);
+
+      document.getElementById('profile-level').textContent = level;
+      document.getElementById('profile-char-preview').innerHTML = renderCompositeCharacterHtml(activeChar.id);
+      document.getElementById('profile-username').textContent = state.username || '사용자';
+      document.getElementById('profile-char-title').textContent = `${activeChar.name} (${activeChar.subtitle})`;
+      document.getElementById('profile-equipped-summary').textContent = equippedNames.length > 0
+        ? `착용 중인 장신구: ${equippedNames.join(', ')}`
+        : '착용 중인 장신구: 없음';
+
+      document.getElementById('profile-points').textContent = `${state.points.toLocaleString()}P`;
+      document.getElementById('profile-owned-char-count').textContent = `${state.ownedCharacters.length} / ${CHARACTERS.length}`;
+      document.getElementById('profile-owned-acc-count').textContent = `${state.ownedAccessories.length} / ${ACCESSORIES.length}`;
+      document.getElementById('profile-correct-count').textContent = `${state.totalCorrect}개`;
+
+      const ownedGrid = document.getElementById('profile-owned-chars-grid');
+      ownedGrid.innerHTML = state.ownedCharacters.map(id => {
+        const c = getCharById(id);
+        const isActive = id === state.selectedCharacter;
+        return `
+          <div class="flex flex-col items-center p-2 rounded-2xl border ${isActive ? 'bg-brand-50 border-brand-500' : 'bg-gray-50 border-gray-200'}">
+            <div class="w-12 h-12">${c.svg}</div>
+            <div class="text-[11px] font-bold text-gray-800 mt-1 truncate w-full text-center">${c.name}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openProfileEditModal() {
+      tempSelectedCharId = state.selectedCharacter;
+      document.getElementById('edit-name-input').value = state.username;
+      renderEditCharSelector();
+      document.getElementById('profile-edit-modal').classList.remove('hidden');
+    }
+
+    function closeProfileEditModal() {
+      document.getElementById('profile-edit-modal').classList.add('hidden');
+    }
+
+    function renderEditCharSelector() {
+      const container = document.getElementById('edit-char-selector');
+      container.innerHTML = state.ownedCharacters.map(id => {
+        const c = getCharById(id);
+        const active = id === tempSelectedCharId;
+        return `
+          <button type="button" onclick="selectTempChar('${id}')" class="flex flex-col items-center p-2.5 rounded-2xl border-2 transition ${active ? 'border-brand-600 bg-brand-50' : 'border-gray-200 bg-white hover:border-brand-300'}">
+            <div class="w-14 h-14">${c.svg}</div>
+            <span class="text-xs font-bold mt-1 text-gray-800">${c.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectTempChar(id) {
+      tempSelectedCharId = id;
+      renderEditCharSelector();
+    }
+
+    function saveProfileChanges() {
+      const newName = document.getElementById('edit-name-input').value.trim();
+      if (!newName) {
+        showToast('사용자 이름을 입력해 주세요.', 'error');
+        return;
+      }
+      state.username = newName;
+      state.initialized = true;
+      state.selectedCharacter = tempSelectedCharId;
+      saveState();
+      updateGlobalUI();
+      renderProfile();
+      closeProfileEditModal();
+      showToast('프로필 정보가 저장되었습니다! ✅');
+    }
+
+    function openWardrobeModal() {
+      tempEquippedMap = { ...(state.equippedAccessories || {}) };
+      renderWardrobeUI();
+      document.getElementById('wardrobe-modal').classList.remove('hidden');
+    }
+
+    function closeWardrobeModal() {
+      document.getElementById('wardrobe-modal').classList.add('hidden');
+    }
+
+    function renderWardrobeUI() {
+      document.getElementById('wardrobe-preview').innerHTML = renderCompositeCharacterHtml(state.selectedCharacter, tempEquippedMap);
+      const container = document.getElementById('wardrobe-slots');
+
+      container.innerHTML = ACCESSORY_SLOTS.map(slot => {
+        const ownedInSlot = ACCESSORIES.filter(a => a.slot === slot.key && state.ownedAccessories.includes(a.id));
+        const currentId = tempEquippedMap[slot.key];
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold text-gray-800">${slot.label}</span>
+              <button type="button" onclick="setTempAccessory('${slot.key}', null)" class="text-[11px] font-bold text-gray-500 hover:text-gray-800">해제</button>
+            </div>
+            ${ownedInSlot.length === 0
+              ? `<div class="text-xs text-gray-400">보유한 ${slot.label}가 없습니다. (장신구 상점에서 구매 가능)</div>`
+              : `<div class="flex flex-wrap gap-2">
+                  ${ownedInSlot.map(item => {
+                    const selected = currentId === item.id;
+                    return `<button type="button" onclick="setTempAccessory('${slot.key}', '${item.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${selected ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-300 hover:border-brand-400'}">${item.icon} ${item.name}</button>`;
+                  }).join('')}
+                </div>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setTempAccessory(slotKey, accId) {
+      tempEquippedMap[slotKey] = accId;
+      renderWardrobeUI();
+    }
+
+    function saveWardrobeChanges() {
+      state.equippedAccessories = { ...tempEquippedMap };
+      saveState();
+      updateGlobalUI();
+      renderProfile();
+      closeWardrobeModal();
+      showToast('장신구 착용 상태가 저장되었습니다! 🎀');
+    }
+
+    // ---------- 14. 초기화 ----------
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderCategories();
+      setupOnboarding();
+      updateGlobalUI();
+
+      document.getElementById('onboarding-form').addEventListener('submit', handleOnboardingSubmit);
+      document.getElementById('search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        performSearch(document.getElementById('search-input').value);
+      });
+    });
+  </script>
+</body>
+</html>
